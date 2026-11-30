@@ -77,6 +77,8 @@ dependencies {
 
 	// Test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	// 저장소(@Query) 검증용 메모리 DB — 테스트에서만
+	testRuntimeOnly 'com.h2database:h2'
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
@@ -87,6 +89,8 @@ dependencies {
 
 	// MinIO
 	implementation 'io.minio:minio:8.5.7'
+	// 업로드 multipart(시작·조각 URL·완료)는 AWS SDK v2로 (Callog와 같은 버전)
+	implementation 'software.amazon.awssdk:s3:2.25.70'
 
 	// Video thumbnail
 	implementation 'org.jcodec:jcodec:0.2.5'

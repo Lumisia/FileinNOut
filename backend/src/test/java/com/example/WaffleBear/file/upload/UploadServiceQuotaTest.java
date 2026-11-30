@@ -6,9 +6,10 @@ import com.example.WaffleBear.common.model.BaseResponseStatus;
 import com.example.WaffleBear.config.MinioProperties;
 import com.example.WaffleBear.file.FileUpDownloadRepository;
 import com.example.WaffleBear.file.model.FileNodeType;
-import com.example.WaffleBear.file.service.MinioPresignedUrlService;
 import com.example.WaffleBear.file.service.StoragePlanService;
 import com.example.WaffleBear.file.upload.dto.UploadDto;
+import com.example.WaffleBear.file.upload.session.UploadSessionRepository;
+import com.example.WaffleBear.file.upload.storage.UploadStorageGateway;
 import io.minio.MinioClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,11 +29,13 @@ class UploadServiceQuotaTest {
 
     @Mock FileUpDownloadRepository fileUpDownloadRepository;
     @Mock MinioClient minioClient;
-    @Mock MinioPresignedUrlService minioPresignedUrlService;
     @Mock MinioProperties minioProperties;
     @Mock StoragePlanService storagePlanService;
     @Mock UploadFolderService uploadFolderService;
     @Mock StorageAnalyticsService storageAnalyticsService;
+    @Mock UploadSessionRepository uploadSessionRepository;
+    @Mock UploadStorageGateway uploadStorageGateway;
+    @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Test
     void initRejectsFreeUserWhenStoredFileCountLimitWouldBeExceeded() throws Exception {
@@ -46,11 +49,13 @@ class UploadServiceQuotaTest {
         UploadService service = new UploadService(
                 fileUpDownloadRepository,
                 minioClient,
-                minioPresignedUrlService,
                 minioProperties,
                 storagePlanService,
                 uploadFolderService,
-                storageAnalyticsService
+                storageAnalyticsService,
+                uploadSessionRepository,
+                uploadStorageGateway,
+                transactionManager
         );
         UploadDto.InitReq request = UploadDto.InitReq.builder()
                 .fileOriginName("new.txt")
@@ -63,5 +68,7 @@ class UploadServiceQuotaTest {
                 .isInstanceOfSatisfying(BaseException.class, exception ->
                         assertThat(exception.getStatus()).isEqualTo(BaseResponseStatus.FILE_COUNT_WRONG));
         verify(minioClient, never()).getPresignedObjectUrl(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verifyNoInteractions(uploadStorageGateway);
+        verify(uploadSessionRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 }
