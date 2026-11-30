@@ -52,10 +52,8 @@ public class StorageAnalyticsService {
     public AdministratorDto.StorageAnalyticsRes getStorageAnalytics(AuthUserDetails adminUser, String rangeCode) {
         validateAdministrator(adminUser);
 
+        // 만료된 업로드 예약은 합계에서 기한으로 빠지고, 저장소 정리는 UploadSessionCleanupScheduler가 한다
         UploadService uploadService = uploadServiceProvider.getIfAvailable();
-        if (uploadService != null) {
-            uploadService.synchronizeExpiredReservations();
-        }
 
         AnalyticsWindow window = AnalyticsWindow.resolve(rangeCode);
         List<User> users = userRepository.findAll();

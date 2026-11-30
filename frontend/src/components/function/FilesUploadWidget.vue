@@ -154,7 +154,18 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import axios from "axios";
 import { onBeforeRouteLeave } from "vue-router";
-import { abortUpload, completeUpload, initUploadFiles, parseUploadResponse } from "@/api/filesApi.js";
+import { abortUpload, completeUpload, initUploadFiles, parseUploadResponse, refreshPartUrls } from "@/api/filesApi.js";
+import {
+  buildAbortPayload as buildAbortPayloadFromMetas,
+  buildCompletePayload,
+  ensureFreshUrl,
+  extractETag,
+  isRetryableCompleteError,
+  markCompletePhase,
+  partRange,
+  shouldAbortAfterFailure,
+  withRetry,
+} from "@/utils/uploadParts.js";
 import { api } from "@/plugins/axiosinterceptor";
 import { useFileStore } from "@/stores/useFileStore";
 import { useDialog } from "@/composables/useDialog";
@@ -545,17 +556,7 @@ function updateItemProgress(itemId, uploadedBytes, statusText) {
 }
 
 function buildAbortPayload(uploadMetas) {
-  const metaList = Array.isArray(uploadMetas) ? uploadMetas : [];
-  const firstMeta = metaList[0];
-  const finalObjectKey = firstMeta?.finalObjectKey || firstMeta?.objectKey || null;
-  const chunkObjectKeys = firstMeta?.partitioned === true
-    ? metaList.map((meta) => meta?.objectKey).filter(Boolean)
-    : [];
-
-  return {
-    finalObjectKey,
-    chunkObjectKeys,
-  };
+  return buildAbortPayloadFromMetas(uploadMetas);
 }
 
 function getExpectedUploadCount(file, firstMeta) {
@@ -613,12 +614,13 @@ function buildUploadJobs(selectedFiles, uploadMetas) {
   return jobs;
 }
 
+// 조각을 올리고 저장소가 돌려준 ETag를 반환한다 (CORS가 노출하지 않으면 null → 서버가 채움)
 async function uploadChunkToUrl(blob, uploadMeta, contentType, options = {}) {
   if (!uploadMeta?.presignedUploadUrl) {
     throw new Error("업로드 URL을 찾을 수 없습니다.");
   }
 
-  await axios.put(uploadMeta.presignedUploadUrl, blob, {
+  const response = await axios.put(uploadMeta.presignedUploadUrl, blob, {
     signal: options.signal,
     headers: {
       "Content-Type": contentType || "application/octet-stream",
@@ -627,6 +629,13 @@ async function uploadChunkToUrl(blob, uploadMeta, contentType, options = {}) {
       options.onProgress?.(event?.loaded ?? 0);
     },
   });
+  return extractETag(response?.headers);
+}
+
+// 업로드가 오래 걸려 조각 URL이 곧 만료되면 서버에서 새 URL을 받는다 (ensureFreshUrl가 부름)
+async function fetchFreshPartUrl(uploadMeta) {
+  const response = await refreshPartUrls(uploadMeta.finalObjectKey, [uploadMeta.partitionIndex]);
+  return parseUploadResponse(response?.data)?.[0];
 }
 
 async function abortUploadedFile(uploadMetas) {
@@ -654,16 +663,15 @@ async function uploadFileByChunks(file, uploadMetas, itemId) {
   });
 
   let completedBytes = 0;
+  const etags = [];
   for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
     if (isCancelRequested.value) {
       throw new DOMException("Upload canceled", "AbortError");
     }
 
-    const start = chunkIndex * CHUNK_SIZE_BYTES;
-    const end =
-      chunkIndex === chunkCount - 1
-        ? Number(file.size || 0)
-        : Math.min(start + CHUNK_SIZE_BYTES, Number(file.size || 0));
+    const uploadMeta = await ensureFreshUrl(uploadMetas[chunkIndex], fetchFreshPartUrl);
+    // 자르는 위치는 서버가 내려준 조각 계획(partOffset/partSize)을 따른다
+    const { start, end } = partRange(uploadMeta, Number(file.size || 0));
     const chunkBlob = file.slice(start, end, file.type || "application/octet-stream");
     const chunkSize = Number(chunkBlob.size || 0);
     const controller = new AbortController();
@@ -671,7 +679,7 @@ async function uploadFileByChunks(file, uploadMetas, itemId) {
     activeUploadControllers.set(itemId, controller);
 
     try {
-      await uploadChunkToUrl(chunkBlob, uploadMetas[chunkIndex], file.type, {
+      const etag = await uploadChunkToUrl(chunkBlob, uploadMeta, file.type, {
         signal: controller.signal,
         onProgress: (loadedBytes) => {
           const nextBytes = completedBytes + Math.min(chunkSize, Number(loadedBytes || 0));
@@ -681,6 +689,7 @@ async function uploadFileByChunks(file, uploadMetas, itemId) {
           updateItemProgress(itemId, nextBytes, `업로드 중 (${progress}%)`);
         },
       });
+      etags[chunkIndex] = etag;
     } finally {
       activeUploadControllers.delete(itemId);
     }
@@ -688,14 +697,22 @@ async function uploadFileByChunks(file, uploadMetas, itemId) {
     completedBytes += chunkSize;
     updateItemProgress(itemId, completedBytes, "업로드를 마무리하고 있습니다.");
   }
+  return etags;
 }
 
-async function completeUploadedFile(file, uploadMetas, partitioned, itemId, parentId) {
-  const firstMeta = uploadMetas?.[0];
-  const finalObjectKey = firstMeta?.finalObjectKey || firstMeta?.objectKey;
-  const chunkObjectKeys = partitioned ? uploadMetas.map((meta) => meta?.objectKey).filter(Boolean) : [];
+async function completeUploadedFile(file, uploadMetas, partitioned, itemId, parentId, etags = []) {
+  const payload = buildCompletePayload({
+    fileOriginName: file?.name || "unnamed-file",
+    fileFormat: getFileFormat(file),
+    fileSize: Number(file?.size || 0),
+    metas: uploadMetas,
+    etags,
+    parentId,
+    relativePath: file?.webkitRelativePath || file?.name || "unnamed-file",
+    lastModified: Number(file?.lastModified || 0) || 0,
+  });
 
-  if (!finalObjectKey) {
+  if (!payload.finalObjectKey) {
     throw new Error(`"${file?.name || "파일"}" 완료 정보를 찾을 수 없습니다.`);
   }
 
@@ -706,16 +723,12 @@ async function completeUploadedFile(file, uploadMetas, partitioned, itemId, pare
     uploadedBytes: Number(file?.size || 0),
   });
 
-  await completeUpload({
-    fileOriginName: file?.name || "unnamed-file",
-    fileFormat: getFileFormat(file),
-    fileSize: Number(file?.size || 0),
-    finalObjectKey,
-    chunkObjectKeys,
-    parentId,
-    relativePath: file?.webkitRelativePath || file?.name || "unnamed-file",
-    lastModified: Number(file?.lastModified || 0) || 0,
-  });
+  // 응답 유실·일시 오류는 같은 요청으로 다시 확인한다 (서버는 이미 완료됐으면 같은 파일을 돌려줌)
+  try {
+    await withRetry(() => completeUpload(payload), { isRetryable: isRetryableCompleteError });
+  } catch (error) {
+    throw markCompletePhase(error);
+  }
 
   setItemState(itemId, {
     status: "completed",
@@ -747,11 +760,13 @@ async function runJobs(jobs, parentId) {
       const job = jobs[currentIndex];
 
       try {
-        await uploadFileByChunks(job.file, job.metas, job.itemId);
-        await completeUploadedFile(job.file, job.metas, job.partitioned, job.itemId, parentId);
+        const etags = await uploadFileByChunks(job.file, job.metas, job.itemId);
+        await completeUploadedFile(job.file, job.metas, job.partitioned, job.itemId, parentId, etags);
         successList.push(job.file.name);
       } catch (error) {
-        await abortUploadedFile(job.metas);
+        if (shouldAbortAfterFailure(error)) {
+          await abortUploadedFile(job.metas);
+        }
 
         if (isAbortError(error)) {
           setItemState(job.itemId, {
@@ -880,6 +895,11 @@ async function handleUpload(event, uploadTypeLabel) {
     if (!Array.isArray(uploadMetas) || uploadMetas.length === 0) {
       throw new Error("업로드 준비 응답이 비어 있습니다.");
     }
+    // 조각 URL을 받은 시각 (만료 전에 새로 받기 위해)
+    const issuedAtMs = Date.now();
+    uploadMetas.forEach((meta) => {
+      meta.issuedAtMs = issuedAtMs;
+    });
 
     const jobs = buildUploadJobs(selectedFiles, uploadMetas);
     const { successList, failureList } = await runJobs(jobs, fileStore.currentFolderId);

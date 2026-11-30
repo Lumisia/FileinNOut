@@ -16,6 +16,8 @@ metadata:
     nginx.ingress.kubernetes.io/cors-allow-origin: "https://{{ .Values.ingress.hosts.frontend }}"
     nginx.ingress.kubernetes.io/cors-allow-methods: "GET, PUT, HEAD, OPTIONS"
     nginx.ingress.kubernetes.io/cors-allow-headers: "Authorization, Content-Type, Accept, Origin, User-Agent, Cache-Control, X-Requested-With, x-amz-content-sha256, x-amz-date, x-amz-security-token"
+    # 조각 업로드(multipart) 응답의 ETag를 브라우저가 읽어 완료 요청에 담는다
+    nginx.ingress.kubernetes.io/cors-expose-headers: "ETag"
 spec:
   ingressClassName: {{ .Values.ingress.className | quote }}
   rules:

@@ -50,6 +50,17 @@ public class UploadController {
         return ResponseEntity.ok(uploadService.complete(userIdx, request));
     }
 
+    // 업로드가 오래 걸려 조각 URL이 만료되기 전에 새 URL을 받는다 (세션 만료도 연장)
+    @PostMapping("/part-urls")
+    @Operation(summary = "Refresh part upload URLs", description = "Issues fresh presigned URLs for parts of an in-progress upload.")
+    public ResponseEntity<List<UploadDto.ChunkRes>> refreshPartUrls(
+            @AuthenticationPrincipal AuthUserDetails dto,
+            @RequestBody UploadDto.RefreshPartUrlsReq request
+    ) {
+        Long userIdx = dto != null ? dto.getIdx() : 0L;
+        return ResponseEntity.ok(uploadService.refreshPartUrls(userIdx, request));
+    }
+
     @PostMapping("/abort")
     @Operation(summary = "Abort upload", description = "Aborts an in-progress upload and cleans temporary objects.")
     public ResponseEntity<UploadDto.ActionRes> abortUpload(
