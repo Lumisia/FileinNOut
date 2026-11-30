@@ -137,6 +137,7 @@ minio:
   bucket_work: ${MINIO_WORKSPACE_BUCKET}
   region: ${MINIO_REGION}
   s3-endpoint: ${S3AMAZON_API}
+  s3-public-endpoint: ${S3AMAZON_PUBLIC_API:}
   s3-access-key: ${S3AMAZON_NAME}
   s3-secret-key: ${S3AMAZON_SECRET}
   s3-bucket-cloud: ${S3AMAZON_CLOUD_BUCKET}
