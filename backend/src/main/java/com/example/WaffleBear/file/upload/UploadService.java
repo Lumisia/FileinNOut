@@ -30,6 +30,9 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -46,9 +49,9 @@ import java.util.function.LongConsumer;
 /**
  * 드라이브 업로드.
  * <p>
- * 업로드 한 건마다 {@link UploadSession}(DB)을 만든다. 100MiB 이하는 presigned PUT 한 번, 그보다 크면
- * S3 기본 multipart(조각마다 presigned UploadPart URL)로 올리고, 완료할 때 실제 조각이 계획(번호·크기)과
- * 브라우저가 받은 ETag와 같은지 확인한 뒤 저장소에서 조립한다. 세션은 시작한 저장소를 기억해서
+ * 업로드 한 건마다 {@link UploadSession}(DB)을 만든다. 파일은 S3 기본 multipart로 올린다
+ * (100MiB 이하는 조각 1개, 그보다 크면 80MiB 조각, 조각마다 presigned UploadPart URL). 완료할 때 실제 조각이
+ * 계획(번호·크기)과 브라우저가 받은 ETag와 같은지 확인한 뒤 저장소에서 조립한다. 빈 파일만 단일 PUT. 세션은 시작한 저장소를 기억해서
  * MinIO → R2 전환 중에 걸친 업로드도 같은 저장소에서 끝난다.
  * <p>
  * 세션이 없는 완료·취소 요청은 이 변경 전에 시작된 업로드(임시 조각 + composeObject)로 보고 옛 방식으로 처리한다.
@@ -60,6 +63,8 @@ public class UploadService {
 
     private static final long RESERVATION_GRACE_SECONDS = 5L * 60L;
     private static final int HEAD_ATTEMPTS = 3;
+    /** 예약 합계에서 뺄 세션이 없을 때 (세션 번호는 1부터) */
+    private static final long NO_SESSION = 0L;
 
     private final FileUpDownloadRepository fileUpDownloadRepository;
     private final MinioClient minioClient;
@@ -69,7 +74,7 @@ public class UploadService {
     private final StorageAnalyticsService storageAnalyticsService;
     private final UploadSessionRepository uploadSessionRepository;
     private final UploadStorageGateway uploadStorageGateway;
-    private final Object uploadReservationMonitor = new Object();
+    private final PlatformTransactionManager transactionManager;
 
     /** 크기 조회를 다시 시도하기 전 기다리는 방법 (테스트에서 바꿔 끼움) */
     LongConsumer pauser = UploadService::sleepQuietly;
@@ -95,12 +100,12 @@ public class UploadService {
             validate(request, storageQuota.maxUploadFileBytes());
             requiredBytes += Math.max(0L, request.getFileSize() == null ? 0L : request.getFileSize());
         }
-        ensureWithinStoredFileCount(userIdx, storageQuota, requests.size());
 
-        // 용량 확인은 동시에 들어온 시작 요청끼리 겹치지 않게. 진행 중 업로드가 잡아 둔 용량(DB)도 포함
-        synchronized (uploadReservationMonitor) {
-            ensureWithinStorageQuota(userIdx, requiredBytes, 0L);
-        }
+        // 같은 사용자의 시작 요청은 사용자 행 잠금으로 줄 세운다 (서버가 여러 대여도 같음).
+        // 잠금은 이 트랜잭션이 끝날 때 풀리므로, 다음 요청은 여기서 만든 세션(예약)까지 보고 확인한다
+        uploadSessionRepository.lockUser(userIdx);
+        ensureWithinStoredFileCount(userIdx, storageQuota, requests.size());
+        ensureWithinStorageQuota(userIdx, requiredBytes, null);
 
         StorageTarget target = minioProperties.currentTarget();
         Duration ttl = Duration.ofSeconds(minioProperties.getPresignedUrlExpirySeconds());
@@ -128,7 +133,10 @@ public class UploadService {
         PartPlan plan = PartPlan.of(fileSize);
         String finalObjectKey = userIdx + "/" + UUID.randomUUID() + "." + fileFormat;
 
-        String uploadId = plan.multipart()
+        // 조각이 하나여도 multipart로 연다. 완료·취소하면 업로드 번호가 사라져 받은 URL로 더는 쓸 수 없다
+        // (단일 PUT URL은 만료 전까지 완료된 파일을 덮어쓰거나 취소 뒤 파일을 다시 만들 수 있음).
+        // 빈 파일만 단일 PUT이고, 그 URL은 크기 0이 서명에 들어가 다른 크기로 쓸 수 없다
+        String uploadId = fileSize > 0L
                 ? uploadStorageGateway.createMultipartUpload(target, finalObjectKey, contentType)
                 : null;
 
@@ -166,7 +174,7 @@ public class UploadService {
         for (int partNumber : partNumbers) {
             String url = session.multipart()
                     ? uploadStorageGateway.presignUploadPart(target, key, session.getUploadId(), partNumber, ttl)
-                    : uploadStorageGateway.presignPut(target, key, ttl);
+                    : uploadStorageGateway.presignPut(target, key, session.getFileSize(), ttl);
             responses.add(UploadDto.ChunkRes.builder()
                     .fileOriginName(fileOriginName)
                     .fileSaveName(extractFileSaveName(key))
@@ -245,6 +253,14 @@ public class UploadService {
         }
 
         try {
+            // 지난 시도에서 파일 행은 저장(별도 트랜잭션)됐는데 그 뒤에 실패한 경우: 용량을 다시 매기지 않고 상태만 맞춘다
+            Optional<FileInfo> alreadySaved = fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, finalObjectKey);
+            if (alreadySaved.isPresent()) {
+                uploadSessionRepository.transition(session.getId(), UploadSessionStatus.COMPLETING,
+                        UploadSessionStatus.COMPLETED, LocalDateTime.now());
+                return completeResponse(alreadySaved.get(), finalObjectKey);
+            }
+
             StorageTarget target = minioProperties.target(session.getStorageProvider());
             if (session.multipart()) {
                 assembleParts(target, session, request.getParts());
@@ -259,7 +275,7 @@ public class UploadService {
             String fileOriginName = normalizeOriginName(request.getFileOriginName());
             String fileFormat = normalizeFormat(request.getFileFormat(), fileOriginName);
             // 이 업로드가 잡아 둔 용량은 빼고 실제 크기로 다시 확인
-            ensureWithinStorageQuota(userIdx, actualSize, session.getFileSize());
+            ensureWithinStorageQuota(userIdx, actualSize, session.getId());
 
             FileInfo saved = uploadFolderService.saveCompletedUpload(
                     userIdx, request, fileOriginName, fileFormat, actualSize, finalObjectKey);
@@ -358,26 +374,45 @@ public class UploadService {
         throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
     }
 
-    /** 다른 요청이 먼저 상태를 바꾼 경우: 이미 완료됐으면 같은 결과를 돌려준다 */
+    /**
+     * 다른 요청이 먼저 상태를 바꾼 경우: 이미 완료됐으면 같은 결과를 돌려준다.
+     * 동시에 온 완료 요청은 앞 요청이 끝날 때까지 상태 변경에서 기다린다. 이 트랜잭션은 그보다 먼저
+     * 읽은 시점(REPEATABLE READ)을 보고 있으므로, 새 트랜잭션에서 커밋된 상태와 파일 행을 다시 읽는다.
+     */
     private UploadDto.CompleteRes completedOrReject(Long userIdx, UploadSession session) {
-        UploadSessionStatus status = uploadSessionRepository.findById(session.getId())
-                .map(UploadSession::getStatus)
-                .orElse(null);
-        if (status == UploadSessionStatus.COMPLETING) {
-            throw BaseException.from(BaseResponseStatus.UPLOAD_IN_PROGRESS);
-        }
-        if (status == UploadSessionStatus.COMPLETED) {
-            FileInfo entity = fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, session.getFinalObjectKey())
-                    .orElseThrow(() -> BaseException.from(BaseResponseStatus.UPLOAD_SESSION_NOT_FOUND));
-            return UploadDto.CompleteRes.builder()
-                    .idx(entity.getIdx())
-                    .fileOriginName(entity.getFileOriginName())
-                    .fileSaveName(entity.getFileSaveName())
-                    .fileFormat(entity.getFileFormat())
-                    .finalObjectKey(session.getFinalObjectKey())
-                    .build();
-        }
+        TransactionTemplate fresh = new TransactionTemplate(transactionManager);
+        fresh.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        fresh.setReadOnly(true);
+        Optional<UploadDto.CompleteRes> completed = fresh.execute(status -> {
+            UploadSessionStatus current = uploadSessionRepository.findById(session.getId())
+                    .map(UploadSession::getStatus)
+                    .orElse(null);
+            if (current == UploadSessionStatus.COMPLETING) {
+                throw BaseException.from(BaseResponseStatus.UPLOAD_IN_PROGRESS);
+            }
+            if (current != UploadSessionStatus.COMPLETED) {
+                return Optional.empty();
+            }
+            return fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, session.getFinalObjectKey())
+                    .map(entity -> completeResponse(entity, session.getFinalObjectKey()));
+        });
+        return completed == null || completed.isEmpty()
+                ? rejectNotFound()
+                : completed.get();
+    }
+
+    private UploadDto.CompleteRes rejectNotFound() {
         throw BaseException.from(BaseResponseStatus.UPLOAD_SESSION_NOT_FOUND);
+    }
+
+    private static UploadDto.CompleteRes completeResponse(FileInfo entity, String finalObjectKey) {
+        return UploadDto.CompleteRes.builder()
+                .idx(entity.getIdx())
+                .fileOriginName(entity.getFileOriginName())
+                .fileSaveName(entity.getFileSaveName())
+                .fileFormat(entity.getFileFormat())
+                .finalObjectKey(finalObjectKey)
+                .build();
     }
 
     // ────────────────────────── 취소·만료 ──────────────────────────
@@ -415,8 +450,8 @@ public class UploadService {
         LocalDateTime now = LocalDateTime.now();
         int expired = 0;
         for (UploadSession session : uploadSessionRepository.findTop100ByStatusAndExpiresAtBefore(UploadSessionStatus.PENDING, now)) {
-            if (uploadSessionRepository.transition(session.getId(), UploadSessionStatus.PENDING,
-                    UploadSessionStatus.EXPIRED, now) == 0) {
+            // 목록을 읽은 뒤 URL을 새로 받아 기한이 늘어난 세션은 건너뛴다 (expire가 기한도 다시 확인)
+            if (uploadSessionRepository.expire(session.getId(), now) == 0) {
                 continue;
             }
             expired += 1;
@@ -425,24 +460,27 @@ public class UploadService {
         return expired;
     }
 
-    public void synchronizeExpiredReservations() {
-        expireStaleSessions();
-    }
-
     public long getPendingReservedBytes() {
         Long reserved = uploadSessionRepository.sumAllReservedBytes(LocalDateTime.now());
         return Math.max(0L, reserved == null ? 0L : reserved);
     }
 
+    /**
+     * 취소·만료된 업로드의 저장소 흔적을 지운다. multipart는 업로드를 취소하고, 조립까지 끝났는데 그 뒤
+     * 완료가 실패한 경우를 위해 최종 객체도 지운다. 파일 행이 가리키는 객체는 지우지 않는다.
+     * 실패하면 로그만 남긴다: 저장소의 미완료 업로드 자동 정리(MinIO·R2)가 남은 조각을 치운다.
+     */
     private void cleanupStorage(StorageTarget target, UploadSession session) {
+        String key = session.getFinalObjectKey();
         try {
             if (session.multipart()) {
-                uploadStorageGateway.abortMultipartUpload(target, session.getFinalObjectKey(), session.getUploadId());
-            } else if (fileUpDownloadRepository.findByUser_IdxAndFileSavePath(session.getUserIdx(), session.getFinalObjectKey()).isEmpty()) {
-                uploadStorageGateway.deleteObject(target, session.getFinalObjectKey());
+                uploadStorageGateway.abortMultipartUpload(target, key, session.getUploadId());
+            }
+            if (fileUpDownloadRepository.findByUser_IdxAndFileSavePath(session.getUserIdx(), key).isEmpty()) {
+                uploadStorageGateway.deleteObject(target, key);
             }
         } catch (RuntimeException e) {
-            log.warn("upload cleanup failed key={}", session.getFinalObjectKey(), e);
+            log.warn("upload cleanup failed key={}", key, e);
         }
     }
 
@@ -488,18 +526,21 @@ public class UploadService {
         String fileOriginName = normalizeOriginName(request.getFileOriginName());
         String fileFormat = normalizeFormat(request.getFileFormat(), fileOriginName);
         String finalObjectKey = normalizeOwnedObjectKey(userIdx, request.getFinalObjectKey());
-        List<String> chunkObjectKeys = legacyChunkKeys(userIdx, request.getChunkObjectKeys());
+        List<String> requestedKeys = request.getChunkObjectKeys() == null ? List.of() : request.getChunkObjectKeys().stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .toList();
+        List<String> chunkObjectKeys = legacyChunkKeys(userIdx, requestedKeys);
+        if (chunkObjectKeys.size() != requestedKeys.size()) {
+            // 임시 조각이 아닌 키가 섞이면 빼고 합치지 않고 요청 전체를 거절한다 (조각이 빠진 파일이 성공 처리되지 않게)
+            throw mismatch(finalObjectKey, "legacy chunk keys outside tmp");
+        }
 
         Optional<FileInfo> existing = fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, finalObjectKey);
         if (existing.isPresent()) {
-            FileInfo entity = existing.get();
-            return UploadDto.CompleteRes.builder()
-                    .idx(entity.getIdx())
-                    .fileOriginName(entity.getFileOriginName())
-                    .fileSaveName(entity.getFileSaveName())
-                    .fileFormat(entity.getFileFormat())
-                    .finalObjectKey(finalObjectKey)
-                    .build();
+            return completeResponse(existing.get(), finalObjectKey);
         }
 
         if (chunkObjectKeys.isEmpty()) {
@@ -517,7 +558,7 @@ public class UploadService {
             // 옛 코드는 여기서 클라이언트 크기로 대신했다. 이제는 다시 시도하게 한다
             throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
         }
-        ensureWithinStorageQuota(userIdx, actualFileSize, 0L);
+        ensureWithinStorageQuota(userIdx, actualFileSize, null);
 
         FileInfo saved = uploadFolderService.saveCompletedUpload(
                 userIdx, request, fileOriginName, fileFormat, actualFileSize, finalObjectKey);
@@ -689,11 +730,17 @@ public class UploadService {
      *
      * @param excludeReservedBytes 완료 중인 이 업로드가 잡아 둔 용량 (중복 계산하지 않게 뺀다)
      */
-    private void ensureWithinStorageQuota(Long userIdx, long additionalBytes, long excludeReservedBytes) {
+    /**
+     * 저장된 파일 + 진행 중 업로드가 잡아 둔 용량 + 이번에 더할 크기가 요금제 용량을 넘는지 확인한다.
+     * excludeSessionId: 완료 중인 업로드 자신의 예약 (실제 크기로 대신 센다). 만료돼 이미 합계에서 빠진
+     * 예약을 크기로 빼면 다른 업로드의 예약까지 덜 세므로, 세션 번호로 뺀다.
+     */
+    private void ensureWithinStorageQuota(Long userIdx, long additionalBytes, Long excludeSessionId) {
         long quotaBytes = storagePlanService.resolveQuota(userIdx).totalQuotaBytes();
         long usedBytes = resolveUsedStorageBytes(userIdx);
-        Long reserved = uploadSessionRepository.sumReservedBytes(userIdx, LocalDateTime.now());
-        long reservedBytes = Math.max(0L, (reserved == null ? 0L : reserved) - Math.max(0L, excludeReservedBytes));
+        Long reserved = uploadSessionRepository.sumReservedBytes(userIdx, LocalDateTime.now(),
+                excludeSessionId == null ? NO_SESSION : excludeSessionId);
+        long reservedBytes = Math.max(0L, reserved == null ? 0L : reserved);
 
         if (quotaBytes > 0 && usedBytes + reservedBytes + Math.max(0L, additionalBytes) > quotaBytes) {
             throw BaseException.from(BaseResponseStatus.STORAGE_QUOTA_EXCEEDED);
@@ -717,7 +764,9 @@ public class UploadService {
         if (maxFileCount <= 0) {
             return;
         }
-        long storedFileCount = resolveStoredFileCount(userIdx);
+        // 아직 완료 안 된 업로드도 한 자리씩 차지한다 (완료 전에 시작을 여러 번 보내 개수 제한을 넘지 않게)
+        long storedFileCount = resolveStoredFileCount(userIdx)
+                + uploadSessionRepository.countActive(userIdx, LocalDateTime.now());
         if (storedFileCount + Math.max(0L, additionalFileCount) > maxFileCount) {
             throw BaseException.from(BaseResponseStatus.FILE_COUNT_WRONG);
         }

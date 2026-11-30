@@ -35,6 +35,7 @@ class UploadServiceQuotaTest {
     @Mock StorageAnalyticsService storageAnalyticsService;
     @Mock UploadSessionRepository uploadSessionRepository;
     @Mock UploadStorageGateway uploadStorageGateway;
+    @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Test
     void initRejectsFreeUserWhenStoredFileCountLimitWouldBeExceeded() throws Exception {
@@ -53,7 +54,8 @@ class UploadServiceQuotaTest {
                 uploadFolderService,
                 storageAnalyticsService,
                 uploadSessionRepository,
-                uploadStorageGateway
+                uploadStorageGateway,
+                transactionManager
         );
         UploadDto.InitReq request = UploadDto.InitReq.builder()
                 .fileOriginName("new.txt")
@@ -66,6 +68,7 @@ class UploadServiceQuotaTest {
                 .isInstanceOfSatisfying(BaseException.class, exception ->
                         assertThat(exception.getStatus()).isEqualTo(BaseResponseStatus.FILE_COUNT_WRONG));
         verify(minioClient, never()).getPresignedObjectUrl(org.mockito.ArgumentMatchers.any());
-        org.mockito.Mockito.verifyNoInteractions(uploadStorageGateway, uploadSessionRepository);
+        org.mockito.Mockito.verifyNoInteractions(uploadStorageGateway);
+        verify(uploadSessionRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 }

@@ -37,11 +37,15 @@ class S3UploadStorageGatewayIT {
     }
 
     private String put(String url, byte[] body) throws Exception {
-        HttpResponse<Void> response = http.send(
-                HttpRequest.newBuilder(URI.create(url)).PUT(HttpRequest.BodyPublishers.ofByteArray(body)).build(),
-                HttpResponse.BodyHandlers.discarding());
+        HttpResponse<Void> response = send(url, body);
         assertThat(response.statusCode()).isEqualTo(200);
         return response.headers().firstValue("ETag").orElseThrow();
+    }
+
+    private HttpResponse<Void> send(String url, byte[] body) throws Exception {
+        return http.send(
+                HttpRequest.newBuilder(URI.create(url)).PUT(HttpRequest.BodyPublishers.ofByteArray(body)).build(),
+                HttpResponse.BodyHandlers.discarding());
     }
 
     @Test
@@ -79,10 +83,53 @@ class S3UploadStorageGatewayIT {
         StorageTarget target = target();
         String key = "it-gateway/" + UUID.randomUUID() + ".txt";
 
-        put(gateway.presignPut(target, key, Duration.ofMinutes(5)), "hello".getBytes());
+        put(gateway.presignPut(target, key, 5L, Duration.ofMinutes(5)), "hello".getBytes());
 
         assertThat(gateway.headSize(target, key)).hasValue(5);
         gateway.deleteObject(target, key);
+        assertThat(gateway.headSize(target, key)).isEmpty();
+    }
+
+    @Test
+    void singlePresignedPutRejectsOtherSize() throws Exception {
+        StorageTarget target = target();
+        String key = "it-gateway/" + UUID.randomUUID() + ".txt";
+        try {
+            // 크기가 서명에 들어가 있어 다른 크기로는 올릴 수 없다
+            assertThat(send(gateway.presignPut(target, key, 5L, Duration.ofMinutes(5)), "hello world".getBytes())
+                    .statusCode()).isNotEqualTo(200);
+            assertThat(gateway.headSize(target, key)).isEmpty();
+        } finally {
+            gateway.deleteObject(target, key);
+        }
+    }
+
+    @Test
+    void partUrlCannotWriteAfterCompleteOrAbort() throws Exception {
+        StorageTarget target = target();
+        String key = "it-gateway/" + UUID.randomUUID() + ".bin";
+        byte[] body = "small file".getBytes();
+
+        String uploadId = gateway.createMultipartUpload(target, key, "application/octet-stream");
+        String partUrl = gateway.presignUploadPart(target, key, uploadId, 1, Duration.ofMinutes(5));
+        try {
+            put(partUrl, body);
+            gateway.completeMultipartUpload(target, key, uploadId, gateway.listParts(target, key, uploadId));
+            assertThat(gateway.headSize(target, key)).hasValue(body.length);
+
+            // 완료 뒤 같은 URL로 다시 올려도 완성된 파일은 바뀌지 않는다
+            assertThat(send(partUrl, new byte[6 * MIB]).statusCode()).isNotEqualTo(200);
+            assertThat(gateway.headSize(target, key)).hasValue(body.length);
+        } finally {
+            gateway.abortMultipartUpload(target, key, uploadId);
+            gateway.deleteObject(target, key);
+        }
+
+        // 취소한 업로드의 URL로도 파일이 다시 생기지 않는다
+        String abortedId = gateway.createMultipartUpload(target, key, "application/octet-stream");
+        String abortedUrl = gateway.presignUploadPart(target, key, abortedId, 1, Duration.ofMinutes(5));
+        gateway.abortMultipartUpload(target, key, abortedId);
+        assertThat(send(abortedUrl, body).statusCode()).isNotEqualTo(200);
         assertThat(gateway.headSize(target, key)).isEmpty();
     }
 

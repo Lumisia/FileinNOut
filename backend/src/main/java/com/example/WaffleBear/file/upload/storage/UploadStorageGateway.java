@@ -19,8 +19,8 @@ public interface UploadStorageGateway {
     /** 조각 하나를 브라우저가 직접 올릴 presigned PUT URL */
     String presignUploadPart(StorageTarget target, String key, String uploadId, int partNumber, Duration ttl);
 
-    /** 한 번에 올리는 작은 파일용 presigned PUT URL */
-    String presignPut(StorageTarget target, String key, Duration ttl);
+    /** 빈 파일용 단일 PUT URL. contentLength가 서명에 들어가 다른 크기로는 올릴 수 없다 */
+    String presignPut(StorageTarget target, String key, long contentLength, Duration ttl);
 
     /** 실제로 올라간 조각 목록 (번호 순, 페이지를 모두 넘김) */
     List<UploadedPart> listParts(StorageTarget target, String key, String uploadId);

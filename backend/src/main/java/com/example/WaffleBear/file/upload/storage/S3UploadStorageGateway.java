@@ -76,13 +76,14 @@ public class S3UploadStorageGateway implements UploadStorageGateway {
     }
 
     @Override
-    public String presignPut(StorageTarget target, String key, Duration ttl) {
+    public String presignPut(StorageTarget target, String key, long contentLength, Duration ttl) {
         return call("presign put " + key, () -> presigner(target).presignPutObject(
                 PutObjectPresignRequest.builder()
                         .signatureDuration(ttl)
                         .putObjectRequest(PutObjectRequest.builder()
                                 .bucket(target.bucket())
                                 .key(key)
+                                .contentLength(contentLength)
                                 .build())
                         .build()
         ).url().toString());

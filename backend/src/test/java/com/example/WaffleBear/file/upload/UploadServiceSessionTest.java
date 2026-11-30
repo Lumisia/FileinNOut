@@ -23,10 +23,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,6 +68,7 @@ class UploadServiceSessionTest {
     @Mock StorageAnalyticsService storageAnalyticsService;
     @Mock UploadSessionRepository sessions;
     @Mock UploadStorageGateway gateway;
+    @Mock PlatformTransactionManager transactionManager;
 
     MinioProperties properties;
     UploadService service;
@@ -86,14 +91,14 @@ class UploadServiceSessionTest {
         properties.setPresignedUrlExpirySeconds(1800);
 
         service = new UploadService(fileUpDownloadRepository, minioClient, properties, storagePlanService,
-                uploadFolderService, storageAnalyticsService, sessions, gateway);
+                uploadFolderService, storageAnalyticsService, sessions, gateway, transactionManager);
         service.pauser = millis -> { };
 
         when(storagePlanService.resolveQuota(USER)).thenReturn(new StoragePlanService.StorageQuota(
                 "PREMIUM", "PREMIUM", "PREMIUM", 100L * 1024 * MIB, 0L, 100L * 1024 * MIB,
                 true, true, 20L * 1024 * MIB, 300));
         when(fileUpDownloadRepository.sumStoredFileBytesByUser(USER, FileNodeType.FILE)).thenReturn(0L);
-        when(sessions.sumReservedBytes(eq(USER), any())).thenReturn(0L);
+        when(sessions.sumReservedBytes(eq(USER), any(), anyLong())).thenReturn(0L);
     }
 
     private UploadSession session(long id, String key, String provider, String uploadId, long fileSize, UploadSessionStatus status) {
@@ -129,7 +134,6 @@ class UploadServiceSessionTest {
         when(sessions.findByUserIdxAndFinalObjectKey(USER, session.getFinalObjectKey())).thenReturn(Optional.of(session));
         when(sessions.transition(eq(session.getId()), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.COMPLETING), any())).thenReturn(1);
         when(sessions.transition(eq(session.getId()), eq(UploadSessionStatus.COMPLETING), eq(UploadSessionStatus.COMPLETED), any())).thenReturn(1);
-        when(sessions.sumReservedBytes(eq(USER), any())).thenReturn(session.getFileSize());
         when(gateway.headSize(any(), eq(session.getFinalObjectKey())))
                 .thenReturn(OptionalLong.empty(), OptionalLong.of(actualSize));
         when(uploadFolderService.saveCompletedUpload(eq(USER), any(), anyString(), anyString(), anyLong(), eq(session.getFinalObjectKey())))
@@ -176,23 +180,66 @@ class UploadServiceSessionTest {
     }
 
     @Test
-    void initSingleCreatesSessionWithoutUploadId() {
-        when(gateway.presignPut(any(), anyString(), any())).thenReturn("https://minio.fileinnout.com/put");
+    void initSmallFileUsesSinglePartMultipartSoUrlDiesAfterComplete() {
+        when(gateway.createMultipartUpload(any(), anyString(), anyString())).thenReturn("up-small");
+        when(gateway.presignUploadPart(any(), anyString(), eq("up-small"), eq(1), any())).thenReturn("https://minio.fileinnout.com/part1");
         when(sessions.save(any(UploadSession.class))).thenAnswer(inv -> inv.getArgument(0));
 
         List<UploadDto.ChunkRes> responses = service.init(USER, List.of(UploadDto.InitReq.builder()
                 .fileOriginName("small.txt").fileFormat("txt").fileSize(MIB).build()));
 
         assertThat(responses).singleElement().satisfies(r -> {
-            assertThat(r.getPartitioned()).isFalse();
+            assertThat(r.getPartitioned()).isFalse(); // 화면에서는 한 번에 올리는 파일
             assertThat(r.getPartOffset()).isZero();
             assertThat(r.getPartSize()).isEqualTo(MIB);
-            assertThat(r.getPresignedUploadUrl()).isEqualTo("https://minio.fileinnout.com/put");
+            assertThat(r.getPresignedUploadUrl()).isEqualTo("https://minio.fileinnout.com/part1");
         });
-        verify(gateway, never()).createMultipartUpload(any(), anyString(), anyString());
+        verify(gateway, never()).presignPut(any(), anyString(), anyLong(), any());
         ArgumentCaptor<UploadSession> saved = ArgumentCaptor.forClass(UploadSession.class);
         verify(sessions).save(saved.capture());
-        assertThat(saved.getValue().getUploadId()).isNull();
+        assertThat(saved.getValue().getUploadId()).isEqualTo("up-small");
+        assertThat(saved.getValue().getPartCount()).isEqualTo(1);
+    }
+
+    @Test
+    void initEmptyFileUsesPutSignedWithZeroLength() {
+        when(gateway.presignPut(any(), anyString(), eq(0L), any())).thenReturn("https://minio.fileinnout.com/put");
+        when(sessions.save(any(UploadSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<UploadDto.ChunkRes> responses = service.init(USER, List.of(UploadDto.InitReq.builder()
+                .fileOriginName("empty.txt").fileFormat("txt").fileSize(0L).build()));
+
+        assertThat(responses).singleElement().satisfies(r ->
+                assertThat(r.getPresignedUploadUrl()).isEqualTo("https://minio.fileinnout.com/put"));
+        verify(gateway, never()).createMultipartUpload(any(), anyString(), anyString());
+    }
+
+    @Test
+    void initLocksUserRowBeforeCheckingCountAndQuota() {
+        when(gateway.createMultipartUpload(any(), anyString(), anyString())).thenReturn("up-1");
+        when(sessions.save(any(UploadSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.init(USER, List.of(UploadDto.InitReq.builder()
+                .fileOriginName("a.bin").fileFormat("bin").fileSize(MIB).build()));
+
+        // 잠금 → 확인 → 세션 저장 순서여야 동시에 들어온 시작 요청이 같은 남은 용량을 나눠 갖지 않는다
+        InOrder order = inOrder(sessions);
+        order.verify(sessions).lockUser(USER);
+        order.verify(sessions).sumReservedBytes(eq(USER), any(), eq(0L));
+        order.verify(sessions).save(any(UploadSession.class));
+    }
+
+    @Test
+    void initCountsUnfinishedUploadsAgainstFreeFileLimit() {
+        when(storagePlanService.resolveQuota(USER)).thenReturn(new StoragePlanService.StorageQuota(
+                "FREE", "FREE", "FREE", 100L * MIB, 0L, 100L * MIB, false, false, 100L * MIB, 1));
+        when(fileUpDownloadRepository.countStoredFilesByUser(USER, FileNodeType.FILE)).thenReturn(0L);
+        when(sessions.countActive(eq(USER), any())).thenReturn(1L); // 먼저 시작한 업로드가 아직 진행 중
+
+        assertStatus(() -> service.init(USER, List.of(UploadDto.InitReq.builder()
+                .fileOriginName("b.txt").fileFormat("txt").fileSize(MIB).build())), BaseResponseStatus.FILE_COUNT_WRONG);
+        verify(sessions, never()).save(any(UploadSession.class));
+        verifyNoInteractions(gateway);
     }
 
     // ────────── complete ──────────
@@ -208,6 +255,24 @@ class UploadServiceSessionTest {
         assertThat(result.getIdx()).isEqualTo(99L);
         verify(gateway).completeMultipartUpload(argThat(t -> "minio".equals(t.provider())), eq(KEY), eq("up-1"), eq(listed171()));
         verify(sessions).transition(eq(7L), eq(UploadSessionStatus.COMPLETING), eq(UploadSessionStatus.COMPLETED), any());
+        // 자기 예약은 크기가 아니라 세션 번호로 뺀다 (만료돼 이미 빠진 예약을 또 빼지 않게)
+        verify(sessions).sumReservedBytes(eq(USER), any(), eq(7L));
+    }
+
+    @Test
+    void completeWhenFileRowAlreadySavedOnlyMarksCompleted() {
+        UploadSession session = multipartSession();
+        readyToComplete(session, 171 * MIB);
+        // 지난 시도에서 파일 행은 저장(별도 트랜잭션)됐는데 그 뒤에 실패해 세션이 PENDING으로 돌아간 경우
+        when(fileUpDownloadRepository.findByUser_IdxAndFileSavePath(USER, KEY))
+                .thenReturn(Optional.of(FileInfo.builder().idx(99L).fileOriginName("f.bin").fileFormat("bin").fileSavePath(KEY).build()));
+
+        assertThat(service.complete(USER, completeReq()).getIdx()).isEqualTo(99L);
+
+        verify(sessions).transition(eq(7L), eq(UploadSessionStatus.COMPLETING), eq(UploadSessionStatus.COMPLETED), any());
+        verify(sessions, never()).sumReservedBytes(any(), any(), anyLong()); // 용량을 다시 매기지 않음
+        verify(uploadFolderService, never()).saveCompletedUpload(any(), any(), any(), any(), anyLong(), any());
+        verifyNoInteractions(gateway);
     }
 
     @Test
@@ -299,6 +364,19 @@ class UploadServiceSessionTest {
 
         assertThat(service.complete(USER, completeReq()).getIdx()).isEqualTo(99L);
         verifyNoInteractions(gateway);
+        // 앞 요청이 커밋한 상태·파일 행을 보려면 새 트랜잭션에서 다시 읽어야 한다 (REPEATABLE READ)
+        verify(transactionManager).getTransaction(argThat(definition ->
+                definition.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+    }
+
+    @Test
+    void secondCompleteRejectsWhenSessionWasAborted() {
+        UploadSession aborted = session(7L, KEY, "minio", "up-1", 171 * MIB, UploadSessionStatus.ABORTED);
+        when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.of(aborted));
+        when(sessions.transition(eq(7L), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.COMPLETING), any())).thenReturn(0);
+        when(sessions.findById(7L)).thenReturn(Optional.of(aborted));
+
+        assertStatus(() -> service.complete(USER, completeReq()), BaseResponseStatus.UPLOAD_SESSION_NOT_FOUND);
     }
 
     @Test
@@ -384,6 +462,18 @@ class UploadServiceSessionTest {
     }
 
     @Test
+    void legacyCompleteRejectsWholeRequestWhenAnyKeyIsNotTemporary() throws Exception {
+        when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.empty());
+
+        assertStatus(() -> service.complete(USER, UploadDto.CompleteReq.builder()
+                .fileOriginName("f.bin").fileFormat("bin").fileSize(160 * MIB + 1).finalObjectKey(KEY)
+                .chunkObjectKeys(List.of("10/tmp/x.part00001of00002.bin", "10/other.bin")).build()),
+                BaseResponseStatus.UPLOAD_PART_MISMATCH);
+        verify(minioClient, never()).composeObject(any());
+        verify(minioClient, never()).removeObjects(any());
+    }
+
+    @Test
     void legacyChunkKeysOnlyAcceptTemporaryPartsOfUser() {
         assertThat(UploadService.legacyChunkKeys(USER, List.of("10/tmp/a.part00001of00002.bin", "10/real.bin",
                 "11/tmp/b.part00001of00002.bin", " 10/tmp/c.part00002of00002.bin ")))
@@ -402,6 +492,22 @@ class UploadServiceSessionTest {
 
         assertThat(result.getAffectedCount()).isEqualTo(1);
         verify(gateway).abortMultipartUpload(argThat(t -> "minio".equals(t.provider())), eq(KEY), eq("up-1"));
+        // 조립까지 끝났는데 완료가 실패한 경우 남는 최종 객체도 지운다 (파일 행이 없으니)
+        verify(gateway).deleteObject(any(), eq(KEY));
+    }
+
+    @Test
+    void abortKeepsObjectThatAFileRowPointsTo() {
+        UploadSession session = multipartSession();
+        when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.of(session));
+        when(sessions.transition(eq(7L), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.ABORTED), any())).thenReturn(1);
+        when(fileUpDownloadRepository.findByUser_IdxAndFileSavePath(USER, KEY))
+                .thenReturn(Optional.of(FileInfo.builder().idx(99L).fileSavePath(KEY).build()));
+
+        service.abort(USER, UploadDto.AbortReq.builder().finalObjectKey(KEY).build());
+
+        verify(gateway).abortMultipartUpload(any(), eq(KEY), eq("up-1"));
+        verify(gateway, never()).deleteObject(any(), anyString());
     }
 
     @Test
@@ -423,7 +529,7 @@ class UploadServiceSessionTest {
         UploadSession multipart = multipartSession();
         UploadSession single = session(8L, "10/s.txt", "minio", null, 5, UploadSessionStatus.PENDING);
         when(sessions.findTop100ByStatusAndExpiresAtBefore(eq(UploadSessionStatus.PENDING), any())).thenReturn(List.of(multipart, single));
-        when(sessions.transition(anyLong(), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.EXPIRED), any())).thenReturn(1);
+        when(sessions.expire(anyLong(), any())).thenReturn(1);
         when(fileUpDownloadRepository.findByUser_IdxAndFileSavePath(USER, "10/s.txt")).thenReturn(Optional.empty());
 
         assertThat(service.expireStaleSessions()).isEqualTo(2);
@@ -436,11 +542,21 @@ class UploadServiceSessionTest {
     void expireContinuesWhenStorageFails() {
         UploadSession multipart = multipartSession();
         when(sessions.findTop100ByStatusAndExpiresAtBefore(eq(UploadSessionStatus.PENDING), any())).thenReturn(List.of(multipart));
-        when(sessions.transition(anyLong(), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.EXPIRED), any())).thenReturn(1);
+        when(sessions.expire(anyLong(), any())).thenReturn(1);
         org.mockito.Mockito.doThrow(new StorageUnavailableException("abort", null))
                 .when(gateway).abortMultipartUpload(any(), anyString(), anyString());
 
         assertThat(service.expireStaleSessions()).isEqualTo(1);
+    }
+
+    @Test
+    void expireSkipsSessionExtendedAfterListing() {
+        UploadSession multipart = multipartSession();
+        when(sessions.findTop100ByStatusAndExpiresAtBefore(eq(UploadSessionStatus.PENDING), any())).thenReturn(List.of(multipart));
+        when(sessions.expire(anyLong(), any())).thenReturn(0); // 그 사이 URL을 새로 받아 기한이 늘어남
+
+        assertThat(service.expireStaleSessions()).isZero();
+        verifyNoInteractions(gateway);
     }
 
     @Test

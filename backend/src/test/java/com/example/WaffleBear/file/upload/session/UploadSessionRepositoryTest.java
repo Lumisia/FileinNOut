@@ -12,7 +12,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** JPQL이 실제로 실행되는지(앱 시작 시 검사에서 막히지 않는지)와 상태 전이 규칙을 메모리 DB로 확인한다. */
 @DataJpaTest
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:upload;MODE=MariaDB;DATABASE_TO_LOWER=TRUE",
+        // 기본 내장 DB로 바꾸지 않고 아래 주소를 쓴다 (H2에서 user는 예약어라 NON_KEYWORDS 필요. MariaDB는 상관없음)
+        "spring.test.database.replace=none",
+        "spring.datasource.url=jdbc:h2:mem:upload;MODE=MariaDB;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=USER",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.sql.init.mode=never",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         // application.yml이 MariaDB 방언을 고정해 두어서 테스트에서는 H2 방언으로 바꾼다
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect"
@@ -57,9 +63,50 @@ class UploadSessionRepositoryTest {
         save(1L, "1/done.bin", 5000, UploadSessionStatus.COMPLETED, now.plusMinutes(30));
         save(2L, "2/other.bin", 7, UploadSessionStatus.PENDING, now.plusMinutes(30));
 
-        assertThat(repository.sumReservedBytes(1L, now)).isEqualTo(120L);
-        assertThat(repository.sumReservedBytes(3L, now)).isZero();
+        assertThat(repository.sumReservedBytes(1L, now, 0L)).isEqualTo(120L);
+        assertThat(repository.sumReservedBytes(3L, now, 0L)).isZero();
+        assertThat(repository.countActive(1L, now)).isEqualTo(2L);
         assertThat(repository.sumAllReservedBytes(now)).isEqualTo(127L);
+    }
+
+    @Test
+    void reservedBytesExcludeGivenSessionById() {
+        LocalDateTime now = LocalDateTime.now();
+        UploadSession mine = save(1L, "1/mine.bin", 100, UploadSessionStatus.COMPLETING, now.plusMinutes(30));
+        save(1L, "1/other.bin", 30, UploadSessionStatus.PENDING, now.plusMinutes(30));
+        UploadSession expired = save(1L, "1/expired.bin", 1000, UploadSessionStatus.COMPLETING, now.minusMinutes(1));
+
+        assertThat(repository.sumReservedBytes(1L, now, mine.getId())).isEqualTo(30L);
+        // 이미 기한으로 빠진 세션을 빼도 다른 예약은 그대로 센다
+        assertThat(repository.sumReservedBytes(1L, now, expired.getId())).isEqualTo(130L);
+    }
+
+    @Test
+    void expireOnlyWhenStillPastDeadline() {
+        LocalDateTime now = LocalDateTime.now();
+        UploadSession stale = save(1L, "1/stale.bin", 1, UploadSessionStatus.PENDING, now.minusMinutes(1));
+        UploadSession extended = save(1L, "1/extended.bin", 1, UploadSessionStatus.PENDING, now.plusMinutes(30));
+        UploadSession done = save(1L, "1/done.bin", 1, UploadSessionStatus.COMPLETED, now.minusMinutes(1));
+
+        assertThat(repository.expire(stale.getId(), now)).isEqualTo(1);
+        assertThat(repository.expire(extended.getId(), now)).isZero();
+        assertThat(repository.expire(done.getId(), now)).isZero();
+        assertThat(repository.findById(stale.getId()).orElseThrow().getStatus()).isEqualTo(UploadSessionStatus.EXPIRED);
+        assertThat(repository.findById(extended.getId()).orElseThrow().getStatus()).isEqualTo(UploadSessionStatus.PENDING);
+    }
+
+    @Test
+    void lockUserQueryRuns() {
+        // SELECT ... FOR UPDATE 쿼리가 실제로 실행되는지 (없는 사용자는 빈 값)
+        assertThat(repository.lockUser(987654L)).isEmpty();
+    }
+
+    @Test
+    void extendRefusesSessionPastDeadline() {
+        LocalDateTime now = LocalDateTime.now();
+        UploadSession lapsed = save(1L, "1/lapsed.bin", 1, UploadSessionStatus.PENDING, now.minusSeconds(1));
+
+        assertThat(repository.extend(lapsed.getId(), now.plusMinutes(40), now)).isZero();
     }
 
     @Test
