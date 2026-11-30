@@ -133,6 +133,11 @@ export function completeUpload(payload) {
   });
 }
 
+// 업로드가 오래 걸려 조각 URL이 만료되기 전에 새 URL을 받는다
+export function refreshPartUrls(finalObjectKey, partNumbers) {
+  return api.post("/file/upload/part-urls", { finalObjectKey, partNumbers });
+}
+
 export function abortUpload(payload) {
   return api.post("/file/upload/abort", payload, {
     timeout: 600000,

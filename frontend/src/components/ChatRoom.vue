@@ -6,6 +6,7 @@ import SockJS from 'sockjs-client'
 import Stomp from 'stompjs'
 import { apiPath } from '@/utils/backendUrl'
 import { initUploadFiles, completeUpload, abortUpload } from '@/api/filesApi'
+import { buildAbortPayload, buildCompletePayload, extractETag, partRange } from '@/utils/uploadParts.js'
 import { useToastStore } from '@/stores/useToastStore'
 
 const props = defineProps({ room: Object, currentUser: Object })
@@ -121,46 +122,35 @@ const handleDriveFileShare = async (e) => {
     if (!uploadItems.length) throw new Error('업로드 초기화 실패')
 
     const firstItem = uploadItems[0]
-    const partitioned = firstItem?.partitioned === true
-    const CHUNK_BYTES = 80 * 1024 * 1024
-    const chunkObjectKeys = partitioned ? uploadItems.map(item => item.objectKey) : []
 
     let completeRes
     try {
-      if (partitioned) {
-        for (const item of uploadItems) {
-          if (!item.presignedUploadUrl) throw new Error('presignedUploadUrl 누락')
-          const start = (item.partitionIndex - 1) * CHUNK_BYTES
-          const end = item.partitionIndex === item.partitionCount ? file.size : Math.min(start + CHUNK_BYTES, file.size)
-          const res = await fetch(item.presignedUploadUrl, {
-            method: 'PUT',
-            body: file.slice(start, end),
-            headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          })
-          if (!res.ok) throw new Error(`파트 업로드 실패: ${res.status}`)
-        }
-      } else {
-        if (!firstItem.presignedUploadUrl) throw new Error('presignedUploadUrl 누락')
-        const res = await fetch(firstItem.presignedUploadUrl, {
+      // 조각(또는 파일 하나)을 서버가 정한 위치대로 잘라 올리고, 저장소가 돌려준 ETag를 모은다
+      const etags = []
+      for (const item of uploadItems) {
+        if (!item.presignedUploadUrl) throw new Error('presignedUploadUrl 누락')
+        const { start, end } = partRange(item, file.size)
+        const res = await fetch(item.presignedUploadUrl, {
           method: 'PUT',
-          body: file,
+          body: uploadItems.length === 1 && !item.partitioned ? file : file.slice(start, end),
           headers: { 'Content-Type': file.type || 'application/octet-stream' },
         })
         if (!res.ok) throw new Error(`업로드 실패: ${res.status}`)
+        etags.push(extractETag(res.headers))
       }
 
-      completeRes = await completeUpload({
+      completeRes = await completeUpload(buildCompletePayload({
         fileOriginName: firstItem.fileOriginName,
         fileFormat: firstItem.fileFormat,
         fileSize: firstItem.fileSize,
-        finalObjectKey: firstItem.finalObjectKey,
-        chunkObjectKeys,
+        metas: uploadItems,
+        etags,
         parentId: null,
         relativePath: file.name,
-        lastModified: Number(file.lastModified ?? 0) || 0,
-      })
+        lastModified: file.lastModified,
+      }))
     } catch (uploadErr) {
-      await abortUpload({ finalObjectKey: firstItem.finalObjectKey, chunkObjectKeys }).catch((error) => {
+      await abortUpload(buildAbortPayload(uploadItems)).catch((error) => {
         console.error("Chat upload abort cleanup failed:", error)
       })
       throw uploadErr
