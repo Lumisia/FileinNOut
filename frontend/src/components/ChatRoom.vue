@@ -5,8 +5,18 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import SockJS from 'sockjs-client'
 import Stomp from 'stompjs'
 import { apiPath } from '@/utils/backendUrl'
-import { initUploadFiles, completeUpload, abortUpload } from '@/api/filesApi'
-import { buildAbortPayload, buildCompletePayload, extractETag, partRange } from '@/utils/uploadParts.js'
+import { initUploadFiles, completeUpload, abortUpload, refreshPartUrls, parseUploadResponse } from '@/api/filesApi'
+import {
+  buildAbortPayload,
+  buildCompletePayload,
+  ensureFreshUrl,
+  extractETag,
+  isRetryableCompleteError,
+  markCompletePhase,
+  partRange,
+  shouldAbortAfterFailure,
+  withRetry,
+} from '@/utils/uploadParts.js'
 import { useToastStore } from '@/stores/useToastStore'
 
 const props = defineProps({ room: Object, currentUser: Object })
@@ -122,12 +132,18 @@ const handleDriveFileShare = async (e) => {
     if (!uploadItems.length) throw new Error('업로드 초기화 실패')
 
     const firstItem = uploadItems[0]
+    // 조각 URL을 받은 시각 (오래 걸리면 만료 전에 새로 받기 위해)
+    const issuedAtMs = Date.now()
+    uploadItems.forEach((item) => { item.issuedAtMs = issuedAtMs })
+    const fetchFreshPartUrl = async (item) =>
+      parseUploadResponse((await refreshPartUrls(item.finalObjectKey, [item.partitionIndex]))?.data)?.[0]
 
     let completeRes
     try {
       // 조각(또는 파일 하나)을 서버가 정한 위치대로 잘라 올리고, 저장소가 돌려준 ETag를 모은다
       const etags = []
       for (const item of uploadItems) {
+        await ensureFreshUrl(item, fetchFreshPartUrl)
         if (!item.presignedUploadUrl) throw new Error('presignedUploadUrl 누락')
         const { start, end } = partRange(item, file.size)
         const res = await fetch(item.presignedUploadUrl, {
@@ -139,7 +155,7 @@ const handleDriveFileShare = async (e) => {
         etags.push(extractETag(res.headers))
       }
 
-      completeRes = await completeUpload(buildCompletePayload({
+      const completePayload = buildCompletePayload({
         fileOriginName: firstItem.fileOriginName,
         fileFormat: firstItem.fileFormat,
         fileSize: firstItem.fileSize,
@@ -148,11 +164,19 @@ const handleDriveFileShare = async (e) => {
         parentId: null,
         relativePath: file.name,
         lastModified: file.lastModified,
-      }))
-    } catch (uploadErr) {
-      await abortUpload(buildAbortPayload(uploadItems)).catch((error) => {
-        console.error("Chat upload abort cleanup failed:", error)
       })
+      try {
+        completeRes = await withRetry(() => completeUpload(completePayload), { isRetryable: isRetryableCompleteError })
+      } catch (completeErr) {
+        throw markCompletePhase(completeErr)
+      }
+    } catch (uploadErr) {
+      // 완료 단계의 일시 오류는 취소하지 않는다 (서버에서 이미 완료됐을 수 있음, 아니면 기한 뒤 서버가 정리)
+      if (shouldAbortAfterFailure(uploadErr)) {
+        await abortUpload(buildAbortPayload(uploadItems)).catch((error) => {
+          console.error("Chat upload abort cleanup failed:", error)
+        })
+      }
       throw uploadErr
     }
 

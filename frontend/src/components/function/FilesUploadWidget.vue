@@ -158,9 +158,13 @@ import { abortUpload, completeUpload, initUploadFiles, parseUploadResponse, refr
 import {
   buildAbortPayload as buildAbortPayloadFromMetas,
   buildCompletePayload,
+  ensureFreshUrl,
   extractETag,
-  needsFreshUrl,
+  isRetryableCompleteError,
+  markCompletePhase,
   partRange,
+  shouldAbortAfterFailure,
+  withRetry,
 } from "@/utils/uploadParts.js";
 import { api } from "@/plugins/axiosinterceptor";
 import { useFileStore } from "@/stores/useFileStore";
@@ -628,21 +632,10 @@ async function uploadChunkToUrl(blob, uploadMeta, contentType, options = {}) {
   return extractETag(response?.headers);
 }
 
-// 업로드가 오래 걸려 조각 URL이 곧 만료되면 서버에서 새 URL을 받는다
-async function ensureFreshUrl(uploadMeta) {
-  if (!needsFreshUrl(uploadMeta?.issuedAtMs, uploadMeta?.presignedUrlExpiresIn)) {
-    return uploadMeta;
-  }
+// 업로드가 오래 걸려 조각 URL이 곧 만료되면 서버에서 새 URL을 받는다 (ensureFreshUrl가 부름)
+async function fetchFreshPartUrl(uploadMeta) {
   const response = await refreshPartUrls(uploadMeta.finalObjectKey, [uploadMeta.partitionIndex]);
-  const fresh = parseUploadResponse(response?.data)?.[0];
-  if (fresh?.presignedUploadUrl) {
-    Object.assign(uploadMeta, {
-      presignedUploadUrl: fresh.presignedUploadUrl,
-      presignedUrlExpiresIn: fresh.presignedUrlExpiresIn,
-      issuedAtMs: Date.now(),
-    });
-  }
-  return uploadMeta;
+  return parseUploadResponse(response?.data)?.[0];
 }
 
 async function abortUploadedFile(uploadMetas) {
@@ -676,7 +669,7 @@ async function uploadFileByChunks(file, uploadMetas, itemId) {
       throw new DOMException("Upload canceled", "AbortError");
     }
 
-    const uploadMeta = await ensureFreshUrl(uploadMetas[chunkIndex]);
+    const uploadMeta = await ensureFreshUrl(uploadMetas[chunkIndex], fetchFreshPartUrl);
     // 자르는 위치는 서버가 내려준 조각 계획(partOffset/partSize)을 따른다
     const { start, end } = partRange(uploadMeta, Number(file.size || 0));
     const chunkBlob = file.slice(start, end, file.type || "application/octet-stream");
@@ -730,7 +723,12 @@ async function completeUploadedFile(file, uploadMetas, partitioned, itemId, pare
     uploadedBytes: Number(file?.size || 0),
   });
 
-  await completeUpload(payload);
+  // 응답 유실·일시 오류는 같은 요청으로 다시 확인한다 (서버는 이미 완료됐으면 같은 파일을 돌려줌)
+  try {
+    await withRetry(() => completeUpload(payload), { isRetryable: isRetryableCompleteError });
+  } catch (error) {
+    throw markCompletePhase(error);
+  }
 
   setItemState(itemId, {
     status: "completed",
@@ -766,7 +764,9 @@ async function runJobs(jobs, parentId) {
         await completeUploadedFile(job.file, job.metas, job.partitioned, job.itemId, parentId, etags);
         successList.push(job.file.name);
       } catch (error) {
-        await abortUploadedFile(job.metas);
+        if (shouldAbortAfterFailure(error)) {
+          await abortUploadedFile(job.metas);
+        }
 
         if (isAbortError(error)) {
           setItemState(job.itemId, {

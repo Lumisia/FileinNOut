@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildAbortPayload,
   buildCompletePayload,
+  canRefreshUrl,
+  ensureFreshUrl,
   extractETag,
+  isRetryableCompleteError,
+  markCompletePhase,
   needsFreshUrl,
   partRange,
+  shouldAbortAfterFailure,
+  withRetry,
 } from './uploadParts.js'
 
 const MIB = 1024 * 1024
@@ -100,5 +106,81 @@ describe('buildAbortPayload', () => {
 
   it('returns null final key when there is nothing to abort', () => {
     expect(buildAbortPayload([]).finalObjectKey).toBeNull()
+  })
+})
+
+describe('ensureFreshUrl', () => {
+  const T0 = 1_000_000
+  const fresh = () => ({ ...multipartMetas[1], presignedUploadUrl: 'https://s/old', presignedUrlExpiresIn: 1800, issuedAtMs: T0 })
+
+  it('keeps the URL while it is not close to expiry', async () => {
+    const refresh = vi.fn()
+    const meta = fresh()
+    await ensureFreshUrl(meta, refresh, T0 + 10 * 60 * 1000)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(meta.presignedUploadUrl).toBe('https://s/old')
+  })
+
+  it('replaces the URL 5 minutes before expiry', async () => {
+    const refresh = vi.fn().mockResolvedValue({ presignedUploadUrl: 'https://s/new', presignedUrlExpiresIn: 1800 })
+    const meta = fresh()
+    const now = T0 + 26 * 60 * 1000
+    await ensureFreshUrl(meta, refresh, now)
+    expect(refresh).toHaveBeenCalledWith(meta)
+    expect(meta).toMatchObject({ presignedUploadUrl: 'https://s/new', issuedAtMs: now })
+  })
+
+  it('never calls refresh for URLs from the old server (no part offsets)', async () => {
+    const refresh = vi.fn()
+    const meta = { finalObjectKey: '10/f.bin', presignedUploadUrl: 'https://s/old', presignedUrlExpiresIn: 1800, issuedAtMs: T0 }
+    expect(canRefreshUrl(meta)).toBe(false)
+    await ensureFreshUrl(meta, refresh, T0 + 29 * 60 * 1000)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('keeps going with the current URL when refresh fails before expiry, fails after expiry', async () => {
+    const refresh = vi.fn().mockRejectedValue(new Error('down'))
+    const meta = fresh()
+    await expect(ensureFreshUrl(meta, refresh, T0 + 26 * 60 * 1000)).resolves.toBe(meta)
+    await expect(ensureFreshUrl(meta, refresh, T0 + 31 * 60 * 1000)).rejects.toThrow('down')
+  })
+})
+
+describe('complete retry rules', () => {
+  const httpError = (status, code) => ({ response: { status, data: { code } }, request: {} })
+
+  it('retries lost responses, server errors and temporary storage failures only', () => {
+    expect(isRetryableCompleteError({ request: {}, code: 'ERR_NETWORK' })).toBe(true)
+    expect(isRetryableCompleteError(httpError(502))).toBe(true)
+    expect(isRetryableCompleteError(httpError(400, 3511))).toBe(true)
+    expect(isRetryableCompleteError(httpError(400, 3515))).toBe(true)
+    expect(isRetryableCompleteError(httpError(400, 3516))).toBe(false)
+    expect(isRetryableCompleteError(httpError(400, 3512))).toBe(false)
+    expect(isRetryableCompleteError(new Error('local bug'))).toBe(false)
+    expect(isRetryableCompleteError({ name: 'AbortError' })).toBe(false)
+  })
+
+  it('withRetry retries retryable errors then returns the result', async () => {
+    const sleep = vi.fn().mockResolvedValue()
+    const fn = vi.fn()
+      .mockRejectedValueOnce(httpError(400, 3515))
+      .mockRejectedValueOnce(httpError(503))
+      .mockResolvedValue({ data: { idx: 9 } })
+    await expect(withRetry(fn, { isRetryable: isRetryableCompleteError, sleep })).resolves.toEqual({ data: { idx: 9 } })
+    expect(fn).toHaveBeenCalledTimes(3)
+    expect(sleep).toHaveBeenCalledTimes(2)
+  })
+
+  it('withRetry stops at once on a non-retryable error', async () => {
+    const fn = vi.fn().mockRejectedValue(httpError(400, 3516))
+    await expect(withRetry(fn, { isRetryable: isRetryableCompleteError, sleep: vi.fn() })).rejects.toMatchObject({ response: { status: 400 } })
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not abort after a temporary complete failure, aborts otherwise', () => {
+    expect(shouldAbortAfterFailure(markCompletePhase(httpError(400, 3511)))).toBe(false)
+    expect(shouldAbortAfterFailure(markCompletePhase(httpError(400, 3516)))).toBe(true)
+    expect(shouldAbortAfterFailure({ request: {}, code: 'ERR_NETWORK' })).toBe(true) // 조각 업로드 중 실패
+    expect(shouldAbortAfterFailure({ name: 'AbortError' })).toBe(true)
   })
 })
