@@ -30,6 +30,9 @@ public enum BaseResponseStatus {
     FILE_UPLOADURL_FAIL(false, 3511, "업로드 URL 처리에 실패했습니다."),
     STORAGE_QUOTA_EXCEEDED(false, 3512, "저장 공간이 부족합니다. 용량을 정리하거나 추가 저장용량을 구매해 주세요."),
     PLAN_FEATURE_NOT_AVAILABLE(false, 3513, "현재 멤버십에서 지원하지 않는 기능입니다."),
+    UPLOAD_SESSION_NOT_FOUND(false, 3514, "업로드 정보를 찾을 수 없습니다. 다시 업로드해 주세요."),
+    UPLOAD_IN_PROGRESS(false, 3515, "업로드를 마무리하는 중입니다. 잠시 후 다시 확인해 주세요."),
+    UPLOAD_PART_MISMATCH(false, 3516, "업로드된 파일 조각이 계획과 다릅니다. 다시 업로드해 주세요."),
 
     REQUEST_ERROR(false, 4001, "입력값이 올바르지 않습니다."),
 
