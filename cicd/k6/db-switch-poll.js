@@ -1,16 +1,19 @@
 // 임시: DB 이전 중 File in & Out 백엔드가 어느 DB(server_id)에 붙어 있는지 0.1초마다 확인한다.
 // 옛 DB = server_id 1, 새 DB = server_id 2. 끝나면 같은 상태를 묶은 시간표를 출력한다.
 //
-// 실행 (PC):  k6 run -q --log-format=raw -e MINUTES=15 db-switch-poll.js
+// 실행 (PC):  k6 run -q --log-format=raw -e MINUTES=15 -e ORIGIN_IP=<서버 주소> db-switch-poll.js
 // Ctrl+C로 중간에 끊으면 마지막 시간표는 안 나오고, 실행 중 출력된 상태 변화 줄만 남는다.
 import http from 'k6/http';
 import { sleep } from 'k6';
 
 const MINUTES = Number(__ENV.MINUTES || 15);
 const URL = 'https://lumisia.fileinnout.com/api/test/db-identity';
+// 원본 서버 주소는 공개 저장소에 적지 않고 실행할 때 넘긴다: -e ORIGIN_IP=<서버 주소>
+const ORIGIN_IP = __ENV.ORIGIN_IP;
+if (!ORIGIN_IP) throw new Error('ORIGIN_IP 환경변수가 필요합니다 (-e ORIGIN_IP=<서버 주소>)');
 
 export const options = {
-  hosts: { 'lumisia.fileinnout.com': '140.245.74.217' }, // Cloudflare를 거치지 않고 원본 서버로 직접
+  hosts: { 'lumisia.fileinnout.com': ORIGIN_IP }, // Cloudflare를 거치지 않고 원본 서버로 직접
   insecureSkipTLSVerify: true, // 원본 서버 인증서는 Cloudflare 전용이라 PC가 신뢰하지 않음
   scenarios: {
     poll: { executor: 'per-vu-iterations', vus: 1, iterations: 1, maxDuration: `${MINUTES + 1}m` },
