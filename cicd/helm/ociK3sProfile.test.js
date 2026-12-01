@@ -100,6 +100,38 @@ test('OCI k3s MinIO uses a public HTTPS endpoint for browser presigned URLs', ()
   assert.match(minioIngress, /nginx\.ingress\.kubernetes\.io\/cors-allow-methods:\s*"GET, PUT, HEAD, OPTIONS"/)
 })
 
+test('OCI k3s stores files in an S3-compatible bucket using provider-neutral env names', () => {
+  const baseValues = readRepoFile('cicd/helm/values.yaml')
+  const ociValues = readRepoFile('cicd/helm/values-oci-k3s.yaml')
+  const appYml = readRepoFile('backend/src/main/resources/application.yml')
+
+  assert.match(ociValues, /STORAGE_PROVIDER:\s*"s3"/)
+  assert.match(ociValues, /STORAGE_CLOUD_BUCKET:\s*"fileinnout-cloud"/)
+  assert.match(ociValues, /STORAGE_WORKSPACE_BUCKET:\s*"fileinnout-workspace"/)
+  assert.match(ociValues, /STORAGE_REGION:\s*"auto"/)
+  // The R2 endpoint contains the account ID, so it belongs in the private values only.
+  assert.doesNotMatch(ociValues, /r2\.cloudflarestorage\.com/)
+  assert.doesNotMatch(ociValues, /STORAGE_ENDPOINT:/)
+
+  // Neutral names in the chart; the old AWS-specific names are gone from the chart.
+  assert.doesNotMatch(baseValues, /S3AMAZON_/)
+  for (const key of ['STORAGE_ENDPOINT', 'STORAGE_ACCESS_KEY', 'STORAGE_SECRET_KEY', 'STORAGE_CLOUD_BUCKET', 'STORAGE_WORKSPACE_BUCKET', 'STORAGE_REGION']) {
+    assert.match(baseValues, new RegExp(`${key}:`))
+  }
+
+  // The app reads the neutral name first and falls back to the old one (old .env files keep working).
+  for (const [prop, neutral, old] of [
+    ['s3-endpoint', 'STORAGE_ENDPOINT', 'S3AMAZON_API'],
+    ['s3-access-key', 'STORAGE_ACCESS_KEY', 'S3AMAZON_NAME'],
+    ['s3-secret-key', 'STORAGE_SECRET_KEY', 'S3AMAZON_SECRET'],
+    ['s3-bucket-cloud', 'STORAGE_CLOUD_BUCKET', 'S3AMAZON_CLOUD_BUCKET'],
+    ['s3-bucket-work', 'STORAGE_WORKSPACE_BUCKET', 'S3AMAZON_WORKSPACE_BUCKET'],
+    ['s3-region', 'STORAGE_REGION', 'S3AMAZON_REGION'],
+  ]) {
+    assert.match(appYml, new RegExp(`${prop}: \\$\\{${neutral}:\\$\\{${old}:\\}\\}`))
+  }
+})
+
 test('environment ConfigMaps render every value as a Kubernetes string', () => {
   for (const [file, valuesPath] of [
     ['cicd/helm/templates/backend-configmap.yaml', 'backend'],
@@ -120,7 +152,7 @@ test('backend credentials render into a Secret, not the ConfigMap', () => {
 
   // 자격증명 키 목록이 values에 선언되어 있어야 한다.
   assert.match(values, /secretKeys:/)
-  for (const key of ['JWT_KEY', 'DB_PASS', 'MINIO_SECRET', 'MINIO_NAME', 'MAIL_PASS', 'NAVER_CLIENT_SECRET', 'ADMIN_PASSWORD', 'PORTONE_SECRET', 'S3AMAZON_SECRET']) {
+  for (const key of ['JWT_KEY', 'DB_PASS', 'MINIO_SECRET', 'MINIO_NAME', 'MAIL_PASS', 'NAVER_CLIENT_SECRET', 'ADMIN_PASSWORD', 'PORTONE_SECRET', 'STORAGE_ACCESS_KEY', 'STORAGE_SECRET_KEY']) {
     assert.match(values, new RegExp(`secretKeys:[\\s\\S]*- ${key}`))
   }
 

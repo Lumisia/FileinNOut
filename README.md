@@ -221,13 +221,14 @@ MINIO_CLOUD_BUCKET=your_minio_cloud_bucket_name
 MINIO_WORKSPACE_BUCKET=your_minio_workspace_bucket_name
 MINIO_REGION=your_minio_region_name
 
-# --- Amazon S3 Settings ---
-S3AMAZON_API=your_s3_amazon_endpoint_url
-S3AMAZON_NAME=your_s3_amazon_access_key
-S3AMAZON_SECRET=your_s3_amazon_secret_key
-S3AMAZON_CLOUD_BUCKET=your_s3_amazon_cloud_bucket_name
-S3AMAZON_WORKSPACE_BUCKET=your_s3_amazon_workspace_bucket_name
-S3AMAZON_REGION=your_s3_amazon_region_name
+# --- S3-compatible storage (R2, AWS S3, Silo ...; STORAGE_PROVIDER=s3) ---
+STORAGE_ENDPOINT=your_s3_compatible_endpoint_url
+STORAGE_PUBLIC_ENDPOINT=optional_public_endpoint_for_presigned_urls
+STORAGE_ACCESS_KEY=your_storage_access_key
+STORAGE_SECRET_KEY=your_storage_secret_key
+STORAGE_CLOUD_BUCKET=your_cloud_bucket_name
+STORAGE_WORKSPACE_BUCKET=your_workspace_bucket_name
+STORAGE_REGION=your_region_or_auto
 
 # --- PortOne Settings ---
 PORTONE_SECRET=your_portone_api_secret
