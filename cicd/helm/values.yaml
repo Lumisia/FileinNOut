@@ -34,8 +34,8 @@ backend:
     - DB_PASS
     - MINIO_NAME
     - MINIO_SECRET
-    - S3AMAZON_NAME
-    - S3AMAZON_SECRET
+    - STORAGE_ACCESS_KEY
+    - STORAGE_SECRET_KEY
   env:
     # Public defaults only. Sensitive values are overridden from values.private.yaml.
     TZ: 'Asia/Seoul'
@@ -87,12 +87,13 @@ backend:
     MINIO_CLOUD_BUCKET: 'fileinnout'
     MINIO_WORKSPACE_BUCKET: 'fileinnout'
     MINIO_REGION: 'ap-northeast-2'
-    S3AMAZON_API: 'https://s3.ap-northeast-2.amazonaws.com'
-    S3AMAZON_NAME: ''
-    S3AMAZON_SECRET: ''
-    S3AMAZON_CLOUD_BUCKET: 'your-bucket-name'
-    S3AMAZON_WORKSPACE_BUCKET: 'your-workspace-bucket-name'
-    S3AMAZON_REGION: 'ap-northeast-2'
+    # S3 호환 저장소(STORAGE_PROVIDER=s3): R2, AWS S3, Silo 등 공급자와 상관없는 이름
+    STORAGE_ENDPOINT: 'https://s3.ap-northeast-2.amazonaws.com'
+    STORAGE_ACCESS_KEY: ''
+    STORAGE_SECRET_KEY: ''
+    STORAGE_CLOUD_BUCKET: 'your-bucket-name'
+    STORAGE_WORKSPACE_BUCKET: 'your-workspace-bucket-name'
+    STORAGE_REGION: 'ap-northeast-2'
   resources:
     requests:
       # Single worker node (4 CPU / 8 GiB): allow a bit more room for Spring Boot

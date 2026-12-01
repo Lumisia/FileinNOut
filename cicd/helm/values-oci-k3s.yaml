@@ -12,7 +12,14 @@ backend:
   env:
     APP_FRONTEND_URL: "https://app.example.com"
     APP_BACKEND_URL: "https://api.example.com/api"
-    STORAGE_PROVIDER: "minio"
+    # 파일 저장소: S3 호환 저장소(Cloudflare R2, 2026-12-01 전환).
+    # STORAGE_ENDPOINT(계정 ID가 들어간 주소)와 STORAGE_ACCESS_KEY / STORAGE_SECRET_KEY는
+    # Jenkins의 values.private.yaml에만 둔다.
+    STORAGE_PROVIDER: "s3"
+    STORAGE_CLOUD_BUCKET: "fileinnout-cloud"
+    STORAGE_WORKSPACE_BUCKET: "fileinnout-workspace"
+    STORAGE_REGION: "auto"
+    # 옛 MinIO: 전환 직전에 시작한 업로드 마무리와 되돌리기(STORAGE_PROVIDER=minio)용. MinIO 철거(S7) 때 지운다.
     MINIO_API: "http://minio:9000"
     MINIO_PUBLIC_API: "https://minio.fileinnout.com"
     MANAGEMENT_OTLP_TRACING_ENDPOINT: "http://jaeger-collector.observability.svc.cluster.local:4318/v1/traces"

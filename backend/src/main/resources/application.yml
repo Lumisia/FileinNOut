@@ -136,13 +136,15 @@ minio:
   bucket_cloud: ${MINIO_CLOUD_BUCKET}
   bucket_work: ${MINIO_WORKSPACE_BUCKET}
   region: ${MINIO_REGION}
-  s3-endpoint: ${S3AMAZON_API}
-  s3-public-endpoint: ${S3AMAZON_PUBLIC_API:}
-  s3-access-key: ${S3AMAZON_NAME}
-  s3-secret-key: ${S3AMAZON_SECRET}
-  s3-bucket-cloud: ${S3AMAZON_CLOUD_BUCKET}
-  s3-bucket-work: ${S3AMAZON_WORKSPACE_BUCKET}
-  s3-region: ${S3AMAZON_REGION}
+  # S3 호환 저장소(R2, AWS S3, Silo 등)는 공급자와 상관없는 STORAGE_* 이름으로 받는다.
+  # 옛 이름(S3AMAZON_*)은 새 이름이 아예 없을 때만 쓰인다(예전 .env 호환). 새 이름을 빈 값으로 두면 빈 값이 쓰인다.
+  s3-endpoint: ${STORAGE_ENDPOINT:${S3AMAZON_API:}}
+  s3-public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:${S3AMAZON_PUBLIC_API:}}
+  s3-access-key: ${STORAGE_ACCESS_KEY:${S3AMAZON_NAME:}}
+  s3-secret-key: ${STORAGE_SECRET_KEY:${S3AMAZON_SECRET:}}
+  s3-bucket-cloud: ${STORAGE_CLOUD_BUCKET:${S3AMAZON_CLOUD_BUCKET:}}
+  s3-bucket-work: ${STORAGE_WORKSPACE_BUCKET:${S3AMAZON_WORKSPACE_BUCKET:}}
+  s3-region: ${STORAGE_REGION:${S3AMAZON_REGION:}}
   presigned-url-expiry-seconds: 1800
 
 logging:
