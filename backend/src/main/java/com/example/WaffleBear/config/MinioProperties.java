@@ -55,7 +55,7 @@ public class MinioProperties {
         return secretKeyFor(getProvider());
     }
 
-    // s3(R2 등)는 S3AMAZON_REGION(예: auto)을 쓴다. 비어 있으면 MINIO_REGION
+    // s3(R2 등)는 STORAGE_REGION(예: auto)을 쓴다. 비어 있으면 MINIO_REGION
     public String getRegion() {
         return regionFor(getProvider());
     }
