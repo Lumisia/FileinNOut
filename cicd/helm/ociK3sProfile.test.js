@@ -58,15 +58,20 @@ test('OCI k3s values profile uses single-node friendly resources and domains', (
   assert.match(values, /hosts:[\s\S]*frontend:[\s\S]*api:[\s\S]*swagger:/)
 })
 
-test('OCI k3s chart deploys MinIO for the minio storage provider', () => {
+test('OCI k3s turns the old MinIO off after the R2 switch, keeping the template for re-enabling', () => {
   const baseValues = readRepoFile('cicd/helm/values.yaml')
   const ociValues = readRepoFile('cicd/helm/values-oci-k3s.yaml')
   const minioTemplatePath = resolve(repoRoot, 'cicd/helm/templates/minio-statefulset.yaml')
 
-  assert.match(baseValues, /minio:[\s\S]*enabled:\s*true/)
-  assert.match(baseValues, /service:[\s\S]*name:\s*minio[\s\S]*apiPort:\s*9000/)
+  // OCI 운영은 2026-12-01부터 R2를 쓰고, 옛 MinIO는 S7(2026-12-02)에서 끈다.
+  assert.match(ociValues, /^minio:\s*\n(?:[ \t]+#[^\n]*\n)*[ \t]+enabled:\s*false\b/m)
+  // 다시 켤 때 저장 공간 설정을 새로 쓰지 않도록 OCI용 값은 남겨 둔다.
   assert.match(ociValues, /minio:[\s\S]*storageClassName:\s*local-path/)
   assert.match(ociValues, /minio:[\s\S]*size:\s*4Gi/)
+
+  // 기본값(로컬 등 다른 환경)과 템플릿은 그대로 둔다.
+  assert.match(baseValues, /minio:[\s\S]*enabled:\s*true/)
+  assert.match(baseValues, /service:[\s\S]*name:\s*minio[\s\S]*apiPort:\s*9000/)
   assert.equal(existsSync(minioTemplatePath), true, 'MinIO StatefulSet template should exist')
 
   const source = readFileSync(minioTemplatePath, 'utf8')
@@ -80,18 +85,21 @@ test('OCI k3s chart deploys MinIO for the minio storage provider', () => {
   assert.match(source, /wafflebear\.workerScheduling/)
 })
 
-test('OCI k3s MinIO uses a public HTTPS endpoint for browser presigned URLs', () => {
+test('OCI k3s no longer publishes the old MinIO host, but keeps the MinIO fallback settings', () => {
   const baseValues = readRepoFile('cicd/helm/values.yaml')
   const ociValues = readRepoFile('cicd/helm/values-oci-k3s.yaml')
   const minioIngress = readRepoFile('cicd/helm/templates/minio-ingress.yaml')
 
-  // Backend-to-MinIO traffic stays inside the cluster, but presigned URLs must
-  // be signed with the HTTPS host that the browser can reach.
+  // S7: 공개 주소 minio.fileinnout.com은 더 이상 Ingress에 등록하지 않는다.
+  assert.doesNotMatch(ociValues, /^\s+minio:\s*"minio\.fileinnout\.com"/m)
+  // MinIO 대체 값(STORAGE_PROVIDER=minio일 때만 쓰임)은 앱 설정이 기본값 없이 읽으므로
+  // 코드에서 정리하기 전까지 남긴다.
   assert.match(baseValues, /MINIO_PUBLIC_API:/)
   assert.match(ociValues, /MINIO_API:\s*"http:\/\/minio:9000"/)
   assert.match(ociValues, /MINIO_PUBLIC_API:\s*"https:\/\/minio\.fileinnout\.com"/)
-  assert.match(ociValues, /hosts:[\s\S]*minio:\s*"minio\.fileinnout\.com"/)
 
+  // MinIO를 켜는 환경에서는 Ingress가 minio.enabled와 호스트가 모두 있을 때만 만들어진다.
+  assert.match(minioIngress, /if and \.Values\.minio\.enabled \.Values\.ingress\.enabled \.Values\.ingress\.hosts\.minio/)
   assert.match(minioIngress, /kind:\s*Ingress/)
   assert.match(minioIngress, /host:\s*\{\{ \.Values\.ingress\.hosts\.minio \| quote \}\}/)
   assert.match(minioIngress, /name:\s*\{\{ \.Values\.minio\.service\.name \}\}/)
