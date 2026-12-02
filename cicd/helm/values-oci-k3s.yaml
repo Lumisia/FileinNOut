@@ -19,7 +19,8 @@ backend:
     STORAGE_CLOUD_BUCKET: "fileinnout-cloud"
     STORAGE_WORKSPACE_BUCKET: "fileinnout-workspace"
     STORAGE_REGION: "auto"
-    # 옛 MinIO: 전환 직전에 시작한 업로드 마무리와 되돌리기(STORAGE_PROVIDER=minio)용. MinIO 철거(S7) 때 지운다.
+    # 옛 MinIO 대체 값: STORAGE_PROVIDER=minio일 때만 쓰인다. MinIO 서버는 S7(2026-12-02)에서 껐지만
+    # application.yml이 이 값을 기본값 없이 읽으므로, 코드에서 MinIO 경로를 정리할 때 같이 지운다.
     MINIO_API: "http://minio:9000"
     MINIO_PUBLIC_API: "https://minio.fileinnout.com"
     MANAGEMENT_OTLP_TRACING_ENDPOINT: "http://jaeger-collector.observability.svc.cluster.local:4318/v1/traces"
@@ -54,7 +55,10 @@ mariadb:
       memory: "1536Mi"
 
 minio:
-  enabled: true
+  # S7(2026-12-02): 파일은 Cloudflare R2로 옮겼고(2026-12-01), 옛 MinIO는 끈다.
+  # 끄면 Helm이 StatefulSet·Service·Ingress를 지운다. PVC는 Helm이 지우지 않으므로 손으로 지운다.
+  # 다시 켤 때는 enabled만 true로 바꾸고 ingress.hosts.minio를 되살린다.
+  enabled: false
   persistence:
     enabled: true
     storageClassName: local-path
@@ -143,7 +147,6 @@ ingress:
     api: "api.example.com"
     backend: "api.example.com"
     swagger: "swagger.example.com"
-    minio: "minio.fileinnout.com"
   tls:
     enabled: true
     secretName: "fileinnout-tls"
