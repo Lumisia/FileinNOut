@@ -31,7 +31,7 @@ spec:
                 name: {{ include "wafflebear.fullname" . }}-backend-secret
           env:
             - name: MARIADB_DATABASE
-              value: web
+              value: fio
             - name: MARIADB_BOOTSTRAP_TIMEOUT_SECONDS
               value: "300"
             - name: MARIADB_BOOTSTRAP_SLEEP_SECONDS
@@ -65,7 +65,7 @@ spec:
 
               db_user="$(escape_sql "$DB_ID")"
               db_pass="$(escape_sql "$DB_PASS")"
-              db_name="${MARIADB_DATABASE:-web}"
+              db_name="${MARIADB_DATABASE:-fio}"
 
               mariadb -h mariadb -uroot -p"$DB_PASS" -e "CREATE DATABASE IF NOT EXISTS \`$db_name\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
               mariadb -h mariadb -uroot -p"$DB_PASS" -e "CREATE USER IF NOT EXISTS '$db_user'@'%' IDENTIFIED BY '$db_pass';"

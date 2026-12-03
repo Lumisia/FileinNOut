@@ -204,6 +204,20 @@ test('MariaDB and MinIO read their shared credentials from the Secret, not the C
   assert.match(minio, /checksum\/backend-secret:/)
 })
 
+test('backend DB_URL and the bootstrap Job point at the same fio database', () => {
+  const values = readRepoFile('cicd/helm/values.yaml')
+  const bootstrap = readRepoFile('cicd/helm/templates/mariadb-bootstrap-job.yaml')
+
+  // 2026-12-03 운영 DB에서 web 데이터베이스의 테이블을 fio로 옮겼다.
+  // 두 값이 어긋나면 배포 때 Job이 빈 DB를 만들고, 앱(ddl-auto=update)은
+  // 그 빈 DB에 빈 테이블을 만든 채 정상처럼 뜬다.
+  const dbUrl = values.match(/^\s*DB_URL:\s*'([^']+)'/m)?.[1]
+  assert.equal(dbUrl, 'jdbc:mariadb://mariadb:3306/fio')
+  assert.match(bootstrap, /name:\s*MARIADB_DATABASE\s*\r?\n\s*value:\s*fio\s*$/m)
+  assert.match(bootstrap, /db_name="\$\{MARIADB_DATABASE:-fio\}"/)
+  assert.doesNotMatch(bootstrap, /\bweb\b/)
+})
+
 test('Helm templates can render standard Deployments without Argo Rollouts', () => {
   for (const file of [
     'cicd/helm/templates/backend-deployment.yaml',
