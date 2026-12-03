@@ -76,7 +76,8 @@ backend:
     MAIL_ID: ''
     MAIL_PASS: ''
     DB_SERVER: 'org.mariadb.jdbc.Driver'
-    DB_URL: 'jdbc:mariadb://mariadb:3306/web'
+    # DB 이름은 mariadb-bootstrap-job.yaml의 MARIADB_DATABASE와 같아야 한다 (2026-12-03 web → fio).
+    DB_URL: 'jdbc:mariadb://mariadb:3306/fio'
     DB_ID: ''
     DB_PASS: ''
     STORAGE_PROVIDER: 'minio'
