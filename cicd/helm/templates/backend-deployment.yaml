@@ -48,15 +48,29 @@ spec:
 {{ include "wafflebear.workerScheduling" (dict "root" . "labels" (dict "app.kubernetes.io/name" "backend" "app.kubernetes.io/part-of" "wafflebear")) | nindent 6 }}
       terminationGracePeriodSeconds: 90
       initContainers:
+        # 앱이 실제로 접속할 DB(DB_URL의 host:port)를 기다린다. 예전에는 'mariadb'(옛 DB)를 고정으로 기다려서,
+        # DB_URL을 새 DB로 바꾼 뒤에도 옛 DB가 없으면 새 Pod가 시작하지 못했다 (Kubernetes init container 문서:
+        # 앱이 의존하는 대상이 준비될 때까지 기다리는 용도). 이름은 기존 그대로 둔다.
         - name: wait-for-mariadb
           image: busybox:1.36
           imagePullPolicy: IfNotPresent
+          env:
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "wafflebear.fullname" . }}-backend-env
+                  key: DB_URL
           command:
             - sh
             - -ec
             - |
-              until nc -z mariadb 3306; do
-                echo "waiting for mariadb"
+              hostport=$(printf '%s' "$DB_URL" | sed -E 's#^jdbc:[a-z]+:(//)?([^/?;,]+).*#\2#')
+              host=${hostport%:*}
+              port=${hostport##*:}
+              if [ "$host" = "$hostport" ]; then port=3306; fi
+              echo "DB_URL target: $host:$port"
+              until nc -z "$host" "$port"; do
+                echo "waiting for $host:$port"
                 sleep 3
               done
         - name: wait-for-redis
