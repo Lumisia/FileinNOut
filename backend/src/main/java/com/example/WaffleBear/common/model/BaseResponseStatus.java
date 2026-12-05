@@ -38,6 +38,12 @@ public enum BaseResponseStatus {
 
     FAIL(false, 5000, "요청 처리에 실패했습니다."),
 
+    // DB 전환·재시작 대비 (트러블슈팅 S1·S2). HTTP 상태는 ApiStatusException이 정한다.
+    TEMPORARILY_UNAVAILABLE(false, 5030, "일시적으로 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    IDEMPOTENCY_KEY_INVALID(false, 4002, "Idempotency-Key 형식이 올바르지 않습니다."),
+    IDEMPOTENCY_REQUEST_IN_PROGRESS(false, 4090, "같은 요청을 아직 처리하고 있습니다. 잠시 후 결과를 다시 확인해 주세요."),
+    IDEMPOTENCY_KEY_REUSED(false, 4220, "같은 Idempotency-Key로 다른 내용의 요청을 보냈습니다."),
+
     INVALID_EMAIL_FORMAT(false, 6001, "이메일 형식이 올바르지 않습니다."),
 
     USER_NOT_FOUND(false, 6002, "해당 사용자가 존재하지 않습니다."),

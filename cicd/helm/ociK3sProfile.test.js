@@ -285,3 +285,13 @@ test('app Dockerfiles use ARM64-capable base images for OCI aarch64 nodes', () =
   assert.match(frontend, /FROM node:/)
   assert.match(frontend, /FROM nginx:/)
 })
+
+test('backend init container waits for the DB that DB_URL points at, not a fixed old host', () => {
+  const deployment = readRepoFile('cicd/helm/templates/backend-deployment.yaml')
+  const init = deployment.slice(deployment.indexOf('- name: wait-for-mariadb'), deployment.indexOf('- name: wait-for-redis'))
+
+  // DB 전환(P5) 뒤 옛 DB가 없어도 새 Pod가 새 DB만 보고 시작해야 한다
+  assert.doesNotMatch(init, /nc -z mariadb 3306/)
+  assert.match(init, /configMapKeyRef:\s*\r?\n\s*name: \{\{ include "wafflebear\.fullname" \. \}\}-backend-env\s*\r?\n\s*key: DB_URL/)
+  assert.match(init, /until nc -z "\$host" "\$port"/)
+})
