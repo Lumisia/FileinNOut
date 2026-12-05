@@ -1,5 +1,6 @@
 package com.example.WaffleBear.file.manage;
 
+import com.example.WaffleBear.common.idempotency.IdempotencyService;
 import com.example.WaffleBear.file.dto.FileCommonDto;
 import com.example.WaffleBear.file.manage.dto.FileManageDto;
 import com.example.WaffleBear.file.service.FileThumbnailQueryService;
@@ -92,10 +93,17 @@ public class FileManageController {
     @Operation(summary = "Create folder", description = "Creates a new folder in the drive tree.")
     public ResponseEntity<FileCommonDto.FileListItemRes> createFolder(
             @AuthenticationPrincipal AuthUserDetails dto,
-            @RequestBody FileManageDto.FolderReq request
+            @RequestBody FileManageDto.FolderReq request,
+            @RequestHeader(value = IdempotencyService.HEADER, required = false) String idempotencyKey
     ) {
         Long userIdx = dto != null ? dto.getIdx() : 0L;
-        return ResponseEntity.ok(fileManageService.createFolder(userIdx, request));
+        IdempotencyService.Result<FileCommonDto.FileListItemRes> result =
+                fileManageService.createFolder(userIdx, request, idempotencyKey);
+        ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
+        if (result.replayed()) {
+            ok.header(IdempotencyService.REPLAYED_HEADER, "true");
+        }
+        return ok.body(result.body());
     }
 
     @PatchMapping("/{fileIdx}/trash")

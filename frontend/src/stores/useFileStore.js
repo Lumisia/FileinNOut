@@ -27,6 +27,10 @@ import {
   shareFilesWithUser as shareFilesWithUserApi,
 } from "@/api/filesApi.js";
 import { removeItemsByKeys, restoreRemovedItems } from "@/utils/optimisticList.js";
+import { classifyWriteError, createIntentKeyStore, sendIdempotent } from "@/utils/idempotentWrite.js";
+
+// 응답을 못 받은 폴더 만들기를 다시 누르면 같은 키를 보내서 폴더가 두 개 생기지 않게 한다.
+const folderIntentKeys = createIntentKeyStore();
 
 const ROOT_LOCATION_LABEL = "홈";
 const SHARED_LOCATION_LABEL = "공유 문서함";
@@ -737,8 +741,34 @@ export const useFileStore = defineStore("file", () => {
       return null;
     }
 
-    await createFolderApi(folderName.trim(), currentFolderId.value);
-    await refreshAll();
+    const name = folderName.trim();
+    const parentId = currentFolderId.value;
+    const intent = `${parentId ?? ""}\u0000${name}`;
+    const idempotencyKey = folderIntentKeys.keyFor(intent);
+
+    try {
+      await sendIdempotent(() => createFolderApi(name, parentId, idempotencyKey));
+    } catch (error) {
+      const outcome = classifyWriteError(error);
+      if (outcome === "unknown" || outcome === "in-progress") {
+        // 서버가 만들었을 수도 있다. 키를 남겨 두면 다시 눌러도 같은 요청으로 처리된다(중복 폴더 없음).
+        await refreshAll().catch(() => {});
+        throw new Error(
+          "폴더 생성 결과를 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요. 다시 시도해도 폴더가 두 개 생기지 않습니다.",
+          { cause: error },
+        );
+      }
+      folderIntentKeys.forget(intent);
+      throw error;
+    }
+
+    folderIntentKeys.forget(intent);
+    try {
+      await refreshAll();
+    } catch (error) {
+      // 만들기는 성공했다. 목록 새로고침 실패를 "만들지 못했다"로 보이지 않게 따로 알린다.
+      throw new Error("폴더는 만들었지만 목록을 새로고침하지 못했습니다. 잠시 후 새로고침해 주세요.", { cause: error });
+    }
     return true;
   };
 

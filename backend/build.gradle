@@ -39,6 +39,9 @@ dependencies {
 
 	implementation 'org.springframework.boot:spring-boot-starter-aop'
 
+	// DB 연결 일시 오류 1회 재시도 (트러블슈팅 S3). 3.x는 Java 21 필요라 Java 17용 2.x를 쓴다.
+	implementation 'io.github.resilience4j:resilience4j-retry:2.4.0'
+
 	// Redis
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 

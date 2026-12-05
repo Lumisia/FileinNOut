@@ -1,4 +1,5 @@
 ﻿import { api } from "@/plugins/axiosinterceptor";
+import { IDEMPOTENCY_HEADER } from "@/utils/idempotentWrite.js";
 
 const normalizeFileFormat = (file) => {
   if (typeof file?.name !== "string") return "";
@@ -171,11 +172,15 @@ export async function fetchFileShareInfo(fileId) {
   return extractArrayResult(response?.data);
 }
 
-export async function createFolder(folderName, parentId = null) {
-  const response = await api.post("/file/folder", {
-    folderName,
-    parentId,
-  });
+export async function createFolder(folderName, parentId = null, idempotencyKey = null) {
+  const response = await api.post(
+    "/file/folder",
+    {
+      folderName,
+      parentId,
+    },
+    idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : undefined,
+  );
   return extractObjectResult(response?.data);
 }
 
