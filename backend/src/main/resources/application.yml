@@ -61,6 +61,11 @@ app:
     # 시작하지 않게 인증 조회 뒤·핸들러 시작 전·쓰기 거래 안에서 남은 시간을 확인한다.
     # 헤더가 없으면 기한도 없다 (호출마다 시간 제한이 달라서 서버가 한 값으로 정할 수 없다).
     margin-ms: ${APP_REQUEST_DEADLINE_MARGIN_MS:1000}
+  idempotency:
+    # Idempotency-Key 보관 시간. 이 시간 안에 같은 키로 다시 오면 처음 결과를 돌려준다.
+    retention-hours: ${APP_IDEMPOTENCY_RETENTION_HOURS:24}
+    # "처리 중" 표시가 이보다 오래되면 처리하던 Pod가 죽은 것으로 보고 다른 요청이 이어받는다.
+    lease-seconds: ${APP_IDEMPOTENCY_LEASE_SECONDS:60}
 
 spring:
   lifecycle:
