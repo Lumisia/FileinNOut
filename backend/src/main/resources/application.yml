@@ -3,6 +3,9 @@ portone:
 
 server:
   port: 8080
+  # 종료 신호를 받으면 새 요청은 받지 않고 처리 중인 요청을 마친 뒤 끈다 (Spring Boot 3.2 기본값은 immediate).
+  # 운영 Pod의 preStop sleep 20초와 함께 써서 배포·재시작 순간 끊기는 요청을 막는다.
+  shutdown: graceful
   servlet:
     context-path: /api
   error:
@@ -52,8 +55,17 @@ app:
   # 프론트(frontend-url) 외에 CORS를 허용할 추가 origin(콤마 구분).
   # 예: 별도 서브도메인에서 호스팅되는 Swagger UI(https://swagger.fileinnout.com).
   extra-cors-origins: ${APP_EXTRA_CORS_ORIGINS:https://swagger.fileinnout.com}
+  request-deadline:
+    # 클라이언트가 X-Request-Timeout-Ms 헤더로 자기 시간 제한을 알려 주면, 서버 기한 =
+    # 도착 시각 + max(시간 제한 / 2, 시간 제한 - margin). 사용자가 포기한 뒤에 서버가 일을
+    # 시작하지 않게 인증 조회 뒤·핸들러 시작 전·쓰기 거래 안에서 남은 시간을 확인한다.
+    # 헤더가 없으면 기한도 없다 (호출마다 시간 제한이 달라서 서버가 한 값으로 정할 수 없다).
+    margin-ms: ${APP_REQUEST_DEADLINE_MARGIN_MS:1000}
 
 spring:
+  lifecycle:
+    # graceful 종료의 단계별 상한 (기본값 30초를 명시). Pod 종료 유예 90초 = preStop 20초 + 이 값 + 여유.
+    timeout-per-shutdown-phase: 30s
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -118,6 +130,19 @@ spring:
     url: ${DB_URL}
     username: ${DB_ID}
     password: ${DB_PASS}
+
+    hikari:
+      # 연결을 한 번 빌릴 때 기다리는 상한 (기본 30초). 요청 기한(app.request-deadline) 안에
+      # 인증 조회와 본 처리가 각각 한 번씩 빌릴 수 있게 줄인다. 실제 기한은 요청 기한이 지킨다.
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:1500}
+      # 빌려주기 전 살아 있는지 검사하는 상한 (기본 5초). connection-timeout보다 짧아야 한다.
+      validation-timeout: ${DB_POOL_VALIDATION_TIMEOUT_MS:1000}
+      # 쉬는 연결을 주기적으로 확인해 중간 장비가 끊은 연결을 미리 버린다 (HikariCP 6.2.1부터 기본 2분).
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:120000}
+      data-source-properties:
+        # 드라이버 소켓 읽기 대기 상한 (기본 0 = 무한). HikariCP wiki "Rapid Recovery" 권고: 가장 긴 거래의
+        # 2~3배와 30초 중 큰 값. 응답 없이 매달린 TCP 연결에서 스레드가 영원히 묶이는 것을 막는다.
+        socketTimeout: ${DB_SOCKET_TIMEOUT_MS:30000}
 
   jpa:
     database-platform: org.hibernate.dialect.MariaDBDialect
