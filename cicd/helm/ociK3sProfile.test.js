@@ -218,6 +218,19 @@ test('backend DB_URL and the bootstrap Job point at the same fio database', () =
   assert.doesNotMatch(bootstrap, /\bweb\b/)
 })
 
+test('OCI k3s turns the old-DB bootstrap hook off after the DB move, keeping it on by default', () => {
+  const baseValues = readRepoFile('cicd/helm/values.yaml')
+  const ociValues = readRepoFile('cicd/helm/values-oci-k3s.yaml')
+  const bootstrap = readRepoFile('cicd/helm/templates/mariadb-bootstrap-job.yaml')
+
+  // P5(2026-12-05): 운영 fio는 data 네임스페이스의 DB2로 옮겼다. 훅은 -h mariadb(이 네임스페이스의 옛 DB1)에
+  // root로 붙으므로, 켜 두면 배포 때마다 DB1에 빈 fio를 다시 만든다.
+  assert.match(bootstrap, /^\{\{- if \.Values\.mariadb\.bootstrap\.enabled \}\}\r?\n/)
+  assert.match(bootstrap, /\r?\n\{\{- end \}\}\s*$/)
+  assert.match(baseValues, /^mariadb:[\s\S]*?\n  bootstrap:\s*\r?\n(?:[ \t]+#[^\n]*\n)*[ \t]+enabled:\s*true\b/m)
+  assert.match(ociValues, /^mariadb:[\s\S]*?\n  bootstrap:\s*\r?\n(?:[ \t]+#[^\n]*\n)*[ \t]+enabled:\s*false\b/m)
+})
+
 test('Helm templates can render standard Deployments without Argo Rollouts', () => {
   for (const file of [
     'cicd/helm/templates/backend-deployment.yaml',
