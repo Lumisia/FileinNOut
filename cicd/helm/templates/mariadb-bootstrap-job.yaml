@@ -1,3 +1,4 @@
+{{- if .Values.mariadb.bootstrap.enabled }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -74,3 +75,4 @@ spec:
               mariadb -h mariadb -uroot -p"$DB_PASS" -e "FLUSH PRIVILEGES;"
           resources:
 {{ toYaml .Values.mariadb.bootstrap.resources | indent 12 }}
+{{- end }}
