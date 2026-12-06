@@ -64,8 +64,6 @@ public class UploadDto {
         private String fileFormat;
         private Long fileSize;
         private String finalObjectKey;
-        // 옛 방식(임시 조각 합치기)으로 시작한 업로드만 사용. 새 방식은 parts
-        private List<String> chunkObjectKeys;
         // 조각마다 브라우저가 받은 ETag. 비어 있는 조각은 서버가 저장소의 조각 목록 값으로 채운다
         private List<PartETag> parts;
         private Long parentId;
@@ -115,7 +113,6 @@ public class UploadDto {
     @Builder
     public static class AbortReq {
         private String finalObjectKey;
-        private List<String> chunkObjectKeys;
     }
 
     @Getter
