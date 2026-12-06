@@ -126,6 +126,9 @@ mariadb:
       cpu: "1500m"
       memory: "2Gi"
   bootstrap:
+    # 배포 때마다(post-install·post-upgrade) 이 차트의 MariaDB(-h mariadb)에 root로 붙어
+    # fio DB와 앱 계정을 만든다. 앱이 다른 DB를 쓰는 환경에서는 false로 끈다.
+    enabled: true
     resources:
       requests:
         cpu: "25m"
