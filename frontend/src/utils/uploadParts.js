@@ -108,17 +108,9 @@ function finalKeyOf(metas) {
   return first?.finalObjectKey || first?.objectKey || null
 }
 
-// 옛 서버가 시작한 업로드는 임시 조각 키(objectKey ≠ finalObjectKey)를 서버에 알려 줘야 한다
-function legacyChunkKeys(metas, finalObjectKey) {
-  return (Array.isArray(metas) ? metas : [])
-    .map((meta) => meta?.objectKey)
-    .filter((key) => key && key !== finalObjectKey)
-}
-
 export function buildCompletePayload({ fileOriginName, fileFormat, fileSize, metas, etags, parentId, relativePath, lastModified }) {
   const finalObjectKey = finalKeyOf(metas)
-  const chunkObjectKeys = legacyChunkKeys(metas, finalObjectKey)
-  const nativeMultipart = Array.isArray(metas) && metas[0]?.partitioned === true && chunkObjectKeys.length === 0
+  const nativeMultipart = Array.isArray(metas) && metas[0]?.partitioned === true
   const parts = nativeMultipart
     ? metas.map((meta, index) => ({
       partNumber: Number(meta?.partitionIndex || index + 1),
@@ -131,7 +123,6 @@ export function buildCompletePayload({ fileOriginName, fileFormat, fileSize, met
     fileFormat,
     fileSize: Number(fileSize || 0),
     finalObjectKey,
-    chunkObjectKeys,
     parts,
     parentId,
     relativePath,
@@ -140,9 +131,5 @@ export function buildCompletePayload({ fileOriginName, fileFormat, fileSize, met
 }
 
 export function buildAbortPayload(metas) {
-  const finalObjectKey = finalKeyOf(metas)
-  return {
-    finalObjectKey,
-    chunkObjectKeys: legacyChunkKeys(metas, finalObjectKey),
-  }
+  return { finalObjectKey: finalKeyOf(metas) }
 }
