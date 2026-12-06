@@ -16,9 +16,6 @@ import com.example.WaffleBear.file.upload.session.UploadSessionStatus;
 import com.example.WaffleBear.file.upload.storage.StorageUnavailableException;
 import com.example.WaffleBear.file.upload.storage.UploadStorageGateway;
 import com.example.WaffleBear.file.upload.storage.UploadStorageGateway.UploadedPart;
-import io.minio.MinioClient;
-import io.minio.StatObjectArgs;
-import io.minio.StatObjectResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,7 +44,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -62,7 +58,6 @@ class UploadServiceSessionTest {
     private static final String KEY = "10/f.bin";
 
     @Mock FileUpDownloadRepository fileUpDownloadRepository;
-    @Mock MinioClient minioClient;
     @Mock StoragePlanService storagePlanService;
     @Mock UploadFolderService uploadFolderService;
     @Mock StorageAnalyticsService storageAnalyticsService;
@@ -90,7 +85,7 @@ class UploadServiceSessionTest {
         properties.setS3Region("auto");
         properties.setPresignedUrlExpirySeconds(1800);
 
-        service = new UploadService(fileUpDownloadRepository, minioClient, properties, storagePlanService,
+        service = new UploadService(fileUpDownloadRepository, properties, storagePlanService,
                 uploadFolderService, storageAnalyticsService, sessions, gateway, transactionManager);
         service.pauser = millis -> { };
 
@@ -432,52 +427,23 @@ class UploadServiceSessionTest {
     }
 
     @Test
-    void completeWithoutSessionFallsBackToLegacyCompose() throws Exception {
+    void completeWithoutSessionIsRejectedWithoutTouchingStorage() {
+        // 세션이 없는 완료 요청은 옛 방식(임시 조각 합치기)으로 넘기지 않고 거절한다
         when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.empty());
-        StatObjectResponse stat = mock(StatObjectResponse.class);
-        when(stat.size()).thenReturn(160 * MIB + 1);
-        // 최종 객체는 처음엔 없고(→ 합치기) 그 뒤엔 있음
-        when(minioClient.statObject(any(StatObjectArgs.class))).thenAnswer(new org.mockito.stubbing.Answer<StatObjectResponse>() {
-            int finalCalls = 0;
-            @Override
-            public StatObjectResponse answer(org.mockito.invocation.InvocationOnMock inv) throws Exception {
-                StatObjectArgs args = inv.getArgument(0);
-                if (KEY.equals(args.object()) && finalCalls++ == 0) {
-                    throw new RuntimeException("not found");
-                }
-                return stat;
-            }
-        });
-        when(minioClient.removeObjects(any())).thenReturn(List.of());
-        when(uploadFolderService.saveCompletedUpload(eq(USER), any(), anyString(), anyString(), anyLong(), eq(KEY)))
-                .thenReturn(FileInfo.builder().idx(55L).fileSavePath(KEY).build());
 
-        UploadDto.CompleteRes result = service.complete(USER, UploadDto.CompleteReq.builder()
-                .fileOriginName("f.bin").fileFormat("bin").fileSize(160 * MIB + 1).finalObjectKey(KEY)
-                .chunkObjectKeys(List.of("10/tmp/x.part00001of00002.bin", "10/tmp/x.part00002of00002.bin")).build());
-
-        assertThat(result.getIdx()).isEqualTo(55L);
-        verify(minioClient).composeObject(any());
-        verifyNoInteractions(gateway);
+        assertStatus(() -> service.complete(USER, completeReq()), BaseResponseStatus.UPLOAD_SESSION_NOT_FOUND);
+        verifyNoInteractions(gateway, uploadFolderService, storageAnalyticsService);
     }
 
     @Test
-    void legacyCompleteRejectsWholeRequestWhenAnyKeyIsNotTemporary() throws Exception {
+    void abortWithoutSessionDeletesNothing() {
+        // 세션이 없으면 이 서버가 시작한 업로드가 아니므로 저장소에서 아무것도 지우지 않는다
         when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.empty());
 
-        assertStatus(() -> service.complete(USER, UploadDto.CompleteReq.builder()
-                .fileOriginName("f.bin").fileFormat("bin").fileSize(160 * MIB + 1).finalObjectKey(KEY)
-                .chunkObjectKeys(List.of("10/tmp/x.part00001of00002.bin", "10/other.bin")).build()),
-                BaseResponseStatus.UPLOAD_PART_MISMATCH);
-        verify(minioClient, never()).composeObject(any());
-        verify(minioClient, never()).removeObjects(any());
-    }
+        UploadDto.ActionRes result = service.abort(USER, UploadDto.AbortReq.builder().finalObjectKey(KEY).build());
 
-    @Test
-    void legacyChunkKeysOnlyAcceptTemporaryPartsOfUser() {
-        assertThat(UploadService.legacyChunkKeys(USER, List.of("10/tmp/a.part00001of00002.bin", "10/real.bin",
-                "11/tmp/b.part00001of00002.bin", " 10/tmp/c.part00002of00002.bin ")))
-                .containsExactly("10/tmp/a.part00001of00002.bin", "10/tmp/c.part00002of00002.bin");
+        assertThat(result.getAffectedCount()).isZero();
+        verifyNoInteractions(gateway, storageAnalyticsService);
     }
 
     // ────────── abort / expire / refresh ──────────
@@ -516,12 +482,10 @@ class UploadServiceSessionTest {
         when(sessions.findByUserIdxAndFinalObjectKey(USER, KEY)).thenReturn(Optional.of(done));
         when(sessions.transition(eq(7L), eq(UploadSessionStatus.PENDING), eq(UploadSessionStatus.ABORTED), any())).thenReturn(0);
 
-        UploadDto.ActionRes result = service.abort(USER, UploadDto.AbortReq.builder().finalObjectKey(KEY)
-                .chunkObjectKeys(List.of(KEY)).build());
+        UploadDto.ActionRes result = service.abort(USER, UploadDto.AbortReq.builder().finalObjectKey(KEY).build());
 
         assertThat(result.getAffectedCount()).isZero();
         verifyNoInteractions(gateway);
-        verify(minioClient, never()).removeObjects(any());
     }
 
     @Test

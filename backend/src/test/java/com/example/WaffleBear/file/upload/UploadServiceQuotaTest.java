@@ -10,7 +10,6 @@ import com.example.WaffleBear.file.service.StoragePlanService;
 import com.example.WaffleBear.file.upload.dto.UploadDto;
 import com.example.WaffleBear.file.upload.session.UploadSessionRepository;
 import com.example.WaffleBear.file.upload.storage.UploadStorageGateway;
-import io.minio.MinioClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -28,7 +27,6 @@ import static org.mockito.Mockito.when;
 class UploadServiceQuotaTest {
 
     @Mock FileUpDownloadRepository fileUpDownloadRepository;
-    @Mock MinioClient minioClient;
     @Mock MinioProperties minioProperties;
     @Mock StoragePlanService storagePlanService;
     @Mock UploadFolderService uploadFolderService;
@@ -48,7 +46,6 @@ class UploadServiceQuotaTest {
 
         UploadService service = new UploadService(
                 fileUpDownloadRepository,
-                minioClient,
                 minioProperties,
                 storagePlanService,
                 uploadFolderService,
@@ -67,7 +64,6 @@ class UploadServiceQuotaTest {
         assertThatThrownBy(() -> service.init(userIdx, List.of(request)))
                 .isInstanceOfSatisfying(BaseException.class, exception ->
                         assertThat(exception.getStatus()).isEqualTo(BaseResponseStatus.FILE_COUNT_WRONG));
-        verify(minioClient, never()).getPresignedObjectUrl(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verifyNoInteractions(uploadStorageGateway);
         verify(uploadSessionRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }

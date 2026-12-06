@@ -73,7 +73,7 @@ describe('buildCompletePayload', () => {
       { partNumber: 2, etag: null },
       { partNumber: 3, etag: '"e3"' },
     ])
-    expect(payload.chunkObjectKeys).toEqual([])
+    expect(payload).not.toHaveProperty('chunkObjectKeys')
   })
 
   it('sends no parts for a single upload', () => {
@@ -84,24 +84,13 @@ describe('buildCompletePayload', () => {
     })
 
     expect(payload.parts).toEqual([])
-    expect(payload.chunkObjectKeys).toEqual([])
-  })
-
-  it('keeps temporary chunk keys for uploads started by the old server', () => {
-    const legacy = [
-      { finalObjectKey: '10/f.bin', objectKey: '10/tmp/x.part00001of00002.bin', partitioned: true, partitionIndex: 1, partitionCount: 2 },
-      { finalObjectKey: '10/f.bin', objectKey: '10/tmp/x.part00002of00002.bin', partitioned: true, partitionIndex: 2, partitionCount: 2 },
-    ]
-    const payload = buildCompletePayload({ ...base, metas: legacy, etags: [] })
-
-    expect(payload.chunkObjectKeys).toEqual(['10/tmp/x.part00001of00002.bin', '10/tmp/x.part00002of00002.bin'])
-    expect(payload.parts).toEqual([])
+    expect(payload).not.toHaveProperty('chunkObjectKeys')
   })
 })
 
 describe('buildAbortPayload', () => {
   it('sends only the final key for new uploads', () => {
-    expect(buildAbortPayload(multipartMetas)).toEqual({ finalObjectKey: '10/f.bin', chunkObjectKeys: [] })
+    expect(buildAbortPayload(multipartMetas)).toEqual({ finalObjectKey: '10/f.bin' })
   })
 
   it('returns null final key when there is nothing to abort', () => {

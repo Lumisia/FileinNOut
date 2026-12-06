@@ -19,13 +19,6 @@ import com.example.WaffleBear.file.upload.storage.ETags;
 import com.example.WaffleBear.file.upload.storage.StorageUnavailableException;
 import com.example.WaffleBear.file.upload.storage.UploadStorageGateway;
 import com.example.WaffleBear.file.upload.storage.UploadStorageGateway.UploadedPart;
-import io.minio.ComposeObjectArgs;
-import io.minio.ComposeSource;
-import io.minio.MinioClient;
-import io.minio.RemoveObjectsArgs;
-import io.minio.Result;
-import io.minio.StatObjectArgs;
-import io.minio.messages.DeleteObject;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +33,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -54,7 +46,7 @@ import java.util.function.LongConsumer;
  * 계획(번호·크기)과 브라우저가 받은 ETag와 같은지 확인한 뒤 저장소에서 조립한다. 빈 파일만 단일 PUT. 세션은 시작한 저장소를 기억해서
  * MinIO → R2 전환 중에 걸친 업로드도 같은 저장소에서 끝난다.
  * <p>
- * 세션이 없는 완료·취소 요청은 이 변경 전에 시작된 업로드(임시 조각 + composeObject)로 보고 옛 방식으로 처리한다.
+ * 세션이 없는 완료 요청은 거절하고, 세션이 없는 취소 요청은 아무것도 지우지 않는다.
  */
 @Slf4j
 @Service
@@ -67,7 +59,6 @@ public class UploadService {
     private static final long NO_SESSION = 0L;
 
     private final FileUpDownloadRepository fileUpDownloadRepository;
-    private final MinioClient minioClient;
     private final MinioProperties minioProperties;
     private final StoragePlanService storagePlanService;
     private final UploadFolderService uploadFolderService;
@@ -242,8 +233,8 @@ public class UploadService {
         String finalObjectKey = normalizeOwnedObjectKey(userIdx, request.getFinalObjectKey());
         Optional<UploadSession> found = uploadSessionRepository.findByUserIdxAndFinalObjectKey(userIdx, finalObjectKey);
         if (found.isEmpty()) {
-            // TODO(remove after native multipart rollout): 이 변경 전에 시작된 업로드
-            return completeLegacy(userIdx, request);
+            // 이 서버가 시작한 업로드만 완료한다 (세션 없이 저장소 객체를 파일로 등록하지 않음)
+            throw BaseException.from(BaseResponseStatus.UPLOAD_SESSION_NOT_FOUND);
         }
 
         UploadSession session = found.get();
@@ -427,8 +418,8 @@ public class UploadService {
         String finalObjectKey = normalizeOwnedObjectKey(userIdx, request.getFinalObjectKey());
         Optional<UploadSession> found = uploadSessionRepository.findByUserIdxAndFinalObjectKey(userIdx, finalObjectKey);
         if (found.isEmpty()) {
-            // TODO(remove after native multipart rollout): 이 변경 전에 시작된 업로드
-            return abortLegacy(userIdx, request, finalObjectKey);
+            // 이 서버가 시작한 업로드가 아니면 지울 것이 없다
+            return actionResult(0);
         }
 
         UploadSession session = found.get();
@@ -517,168 +508,6 @@ public class UploadService {
                 .action("abort-upload")
                 .affectedCount(affected)
                 .build();
-    }
-
-    // ────────────────────────── 옛 방식 (임시 조각 + composeObject) ──────────────────────────
-    // TODO(remove after native multipart rollout): 배포 시점에 이미 진행 중이던 업로드만 처리한다.
-
-    private UploadDto.CompleteRes completeLegacy(Long userIdx, UploadDto.CompleteReq request) {
-        String fileOriginName = normalizeOriginName(request.getFileOriginName());
-        String fileFormat = normalizeFormat(request.getFileFormat(), fileOriginName);
-        String finalObjectKey = normalizeOwnedObjectKey(userIdx, request.getFinalObjectKey());
-        List<String> requestedKeys = request.getChunkObjectKeys() == null ? List.of() : request.getChunkObjectKeys().stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .distinct()
-                .toList();
-        List<String> chunkObjectKeys = legacyChunkKeys(userIdx, requestedKeys);
-        if (chunkObjectKeys.size() != requestedKeys.size()) {
-            // 임시 조각이 아닌 키가 섞이면 빼고 합치지 않고 요청 전체를 거절한다 (조각이 빠진 파일이 성공 처리되지 않게)
-            throw mismatch(finalObjectKey, "legacy chunk keys outside tmp");
-        }
-
-        Optional<FileInfo> existing = fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, finalObjectKey);
-        if (existing.isPresent()) {
-            return completeResponse(existing.get(), finalObjectKey);
-        }
-
-        if (chunkObjectKeys.isEmpty()) {
-            ensureUploadedObjectExists(finalObjectKey);
-        } else {
-            ensureAllUploaded(chunkObjectKeys);
-            if (!objectExists(finalObjectKey)) {
-                composeFinalObject(finalObjectKey, chunkObjectKeys);
-            }
-            ensureUploadedObjectExists(finalObjectKey);
-        }
-
-        long actualFileSize = legacyStatSize(finalObjectKey);
-        if (actualFileSize <= 0L) {
-            // 옛 코드는 여기서 클라이언트 크기로 대신했다. 이제는 다시 시도하게 한다
-            throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
-        }
-        ensureWithinStorageQuota(userIdx, actualFileSize, null);
-
-        FileInfo saved = uploadFolderService.saveCompletedUpload(
-                userIdx, request, fileOriginName, fileFormat, actualFileSize, finalObjectKey);
-        deleteLegacyObjects(chunkObjectKeys);
-        storageAnalyticsService.recordIngress(userIdx, DataTransferSource.DRIVE_UPLOAD,
-                DataTransferStatus.COMPLETED, actualFileSize, finalObjectKey, fileOriginName);
-
-        return UploadDto.CompleteRes.builder()
-                .idx(saved != null ? saved.getIdx() : null)
-                .fileOriginName(fileOriginName)
-                .fileSaveName(extractFileSaveName(finalObjectKey))
-                .fileFormat(fileFormat)
-                .finalObjectKey(finalObjectKey)
-                .build();
-    }
-
-    private UploadDto.ActionRes abortLegacy(Long userIdx, UploadDto.AbortReq request, String finalObjectKey) {
-        List<String> cleanupTargets = new ArrayList<>();
-        if (fileUpDownloadRepository.findByUser_IdxAndFileSavePath(userIdx, finalObjectKey).isEmpty()) {
-            cleanupTargets.add(finalObjectKey);
-        }
-        cleanupTargets.addAll(legacyChunkKeys(userIdx, request.getChunkObjectKeys()));
-        List<String> targets = cleanupTargets.stream().distinct().toList();
-
-        long uploadedBytes = targets.stream().mapToLong(this::legacyStatSize).sum();
-        if (uploadedBytes > 0L) {
-            storageAnalyticsService.recordIngress(userIdx, DataTransferSource.DRIVE_UPLOAD,
-                    DataTransferStatus.ABORTED, uploadedBytes, finalObjectKey, "aborted-upload");
-        }
-        deleteLegacyObjects(targets);
-        return actionResult(targets.size());
-    }
-
-    /**
-     * 옛 방식의 조각 키는 그 사용자의 임시 조각(userIdx/tmp/...)만 받는다.
-     * 예전에는 사용자 폴더 안의 아무 키나 받아서, 완료·취소 요청 하나로 이미 저장된 파일의 객체를
-     * 합치거나 지울 수 있었다(DB에는 남고 실제 파일만 사라짐).
-     */
-    static List<String> legacyChunkKeys(Long userIdx, List<String> objectKeys) {
-        if (objectKeys == null) {
-            return List.of();
-        }
-        String tmpPrefix = userIdx + "/tmp/";
-        return objectKeys.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> value.startsWith(tmpPrefix) && !value.contains(".."))
-                .distinct()
-                .toList();
-    }
-
-    private boolean objectExists(String objectKey) {
-        try {
-            minioClient.statObject(StatObjectArgs.builder()
-                    .bucket(minioProperties.getBucket_cloud())
-                    .object(objectKey)
-                    .build());
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private void ensureUploadedObjectExists(String objectKey) {
-        if (!objectExists(objectKey)) {
-            throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
-        }
-    }
-
-    private void ensureAllUploaded(List<String> chunkObjectKeys) {
-        if (chunkObjectKeys.stream().anyMatch(objectKey -> !objectExists(objectKey))) {
-            throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
-        }
-    }
-
-    private void composeFinalObject(String finalObjectKey, List<String> chunkObjectKeys) {
-        try {
-            List<ComposeSource> sources = chunkObjectKeys.stream()
-                    .map(objectKey -> ComposeSource.builder()
-                            .bucket(minioProperties.getBucket_cloud())
-                            .object(objectKey)
-                            .build())
-                    .toList();
-            minioClient.composeObject(ComposeObjectArgs.builder()
-                    .bucket(minioProperties.getBucket_cloud())
-                    .object(finalObjectKey)
-                    .sources(sources)
-                    .build());
-        } catch (Exception e) {
-            throw BaseException.from(BaseResponseStatus.FILE_UPLOADURL_FAIL);
-        }
-    }
-
-    private void deleteLegacyObjects(List<String> objectKeys) {
-        if (objectKeys == null || objectKeys.isEmpty()) {
-            return;
-        }
-        try {
-            Iterable<Result<io.minio.messages.DeleteError>> results = minioClient.removeObjects(
-                    RemoveObjectsArgs.builder()
-                            .bucket(minioProperties.getBucket_cloud())
-                            .objects(objectKeys.stream().map(DeleteObject::new).toList())
-                            .build());
-            for (Result<io.minio.messages.DeleteError> result : results) {
-                result.get();
-            }
-        } catch (Exception e) {
-            log.warn("legacy upload cleanup failed keys={}", objectKeys.size(), e);
-        }
-    }
-
-    private long legacyStatSize(String objectKey) {
-        try {
-            return Math.max(0L, minioClient.statObject(StatObjectArgs.builder()
-                    .bucket(minioProperties.getBucket_cloud())
-                    .object(objectKey)
-                    .build()).size());
-        } catch (Exception exception) {
-            return 0L;
-        }
     }
 
     // ────────────────────────── 공통 검증 ──────────────────────────
