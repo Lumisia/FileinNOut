@@ -86,6 +86,43 @@ test('public portfolio ingress also exposes Grafana, Prometheus, and the Dashboa
   assert.match(ingress, /backend-protocol:\s*"?HTTPS"?/)
 })
 
+test('Lumisia routes opt in to the same five UI backends with namespace-local TLS', () => {
+  const route = readRepoFile('cicd/observability/ingress-lumisia.yaml')
+  const documents = route.trim().split(/^---\s*$/m)
+  const targets = [
+    ['dashboard', 'kubernetes-dashboard', 'kubernetes-dashboard', 443, 'backend-protocol: "HTTPS"'],
+    ['grafana', 'observability', 'grafana', 80],
+    ['jaeger', 'observability', 'jaeger-query', 16686],
+    ['kiali', 'istio-system', 'kiali', 20001, 'app-root: "/kiali"'],
+    ['prometheus', 'observability', 'prometheus-server', 80, 'app-root: "/targets"'],
+  ]
+  assert.equal(documents.length, targets.length)
+  for (const [label, namespace, service, port, annotation] of targets) {
+    const host = label + '.lumisia.dev'
+    const document = documents.find((item) => item.includes('host: ' + host))
+    assert.ok(document, host)
+    assert.ok(document.includes('name: ' + label + '-lumisia'))
+    assert.ok(document.includes('namespace: ' + namespace))
+    assert.ok(document.includes('ingressClassName: nginx'))
+    assert.ok(document.includes('secretName: lumisia-origin-tls'))
+    assert.ok(document.includes('- ' + host))
+    assert.match(document, /path: \/\s+pathType: Prefix/)
+    assert.match(document, new RegExp('service:\\s+name: ' + service + '\\s+port:\\s+number: ' + port + '\\b'))
+    if (annotation) assert.ok(document.includes(annotation))
+  }
+  assert.doesNotMatch(route, /jaeger-collector|\.fileinnout\.com/)
+  assert.doesNotMatch(readRepoFile('cicd/observability/ingress.yaml'), /lumisia\.dev/)
+})
+
+test('Lumisia values override external dashboard links only at cutover', () => {
+  const grafana = readRepoFile('cicd/observability/values-grafana-lumisia.yaml')
+  const kiali = readRepoFile('cicd/observability/values-kiali-lumisia.yaml')
+  assert.match(grafana, /grafana\.ini:\s+server:\s+root_url: "https:\/\/grafana\.lumisia\.dev"/)
+  assert.match(kiali, /external_services:\s+grafana:\s+external_url: "https:\/\/grafana\.lumisia\.dev"/)
+  assert.match(kiali, /tracing:\s+url: "https:\/\/jaeger\.lumisia\.dev"/)
+  assert.doesNotMatch(kiali, /internal_url|in_cluster_url|ingress:|auth:/)
+})
+
 test('Grafana values stay light and expose read-only dashboards to anonymous visitors', () => {
   assert.equal(fileExists('cicd/observability/values-grafana-k3s.yaml'), true)
 

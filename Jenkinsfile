@@ -81,6 +81,7 @@ pipeline {
               -f cicd/helm/values.yaml \
               -f cicd/helm/values-oci-k3s.yaml \
               -f "$HELM_VALUES_PRIVATE" \
+              -f cicd/helm/values-lumisia.yaml \
               --set-string backend.image.tag="${IMAGE_TAG}" \
               --set-string frontend.image.tag="${IMAGE_TAG}" \
               --set-string websocket.image.tag="${IMAGE_TAG}" \

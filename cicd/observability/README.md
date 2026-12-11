@@ -251,3 +251,17 @@ sampling on this node.
 No OCI access is needed to edit these files. OCI access is needed when you are
 ready to install k3s, install Istio/Kiali/Prometheus/Jaeger, register Jenkins
 credentials, or point Cloudflare DNS at the node.
+
+## Lumisia domain cutover
+
+On the OCI cluster, install the signed origin certificate as `lumisia-origin-tls` in
+`observability`, `istio-system`, and `kubernetes-dashboard`. Confirm the intended
+Cloudflare Access rules for the new hostnames and the origin firewall before
+publishing. The portfolio base configuration permits anonymous viewers.
+
+Apply `kubectl apply -f cicd/observability/ingress-lumisia.yaml` to add the five
+new hostnames. On the existing Grafana and Kiali operator Helm release upgrades,
+append `-f cicd/observability/values-grafana-lumisia.yaml` and
+`-f cicd/observability/values-kiali-lumisia.yaml`, respectively, after their
+existing values. This changes the links shown in the UI while preserving internal
+service addresses and the operator-owned Kiali ingress.
