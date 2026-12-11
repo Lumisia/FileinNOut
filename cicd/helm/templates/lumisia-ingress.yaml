@@ -1,0 +1,68 @@
+{{- if and .Values.ingress.enabled .Values.lumisia }}
+{{- $routing := .Values.lumisia }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "wafflebear.fullname" . }}-lumisia
+  annotations:
+{{ toYaml .Values.ingress.annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | quote }}
+  tls:
+    - secretName: {{ $routing.tlsSecretName | quote }}
+      hosts:
+        - {{ $routing.frontendHost | quote }}
+        - {{ $routing.apiHost | quote }}
+        - {{ $routing.swaggerHost | quote }}
+  rules:
+    - host: {{ $routing.frontendHost | quote }}
+      http:
+        paths:
+          {{- range list "/wss" "/edit" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "wafflebear.fullname" $ }}-websocket
+                port:
+                  number: {{ $.Values.websocket.service.port }}
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "wafflebear.fullname" . }}-frontend
+                port:
+                  number: {{ .Values.frontend.service.port }}
+    - host: {{ $routing.apiHost | quote }}
+      http:
+        paths:
+          # Strip the project prefix in our nginx, without changing how the
+          # shared ingress controller matches paths belonging to other projects.
+          - path: /fileinnout/api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "wafflebear.fullname" . }}-frontend
+                port:
+                  number: {{ .Values.frontend.service.port }}
+    - host: {{ $routing.swaggerHost | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: {{ include "wafflebear.fullname" . }}-frontend
+                port:
+                  number: {{ .Values.frontend.service.port }}
+          {{- range list "/api/swagger-ui" "/api/swagger-ui.html" "/api/v3/api-docs" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "wafflebear.fullname" $ }}-backend
+                port:
+                  number: {{ $.Values.backend.service.port }}
+          {{- end }}
+{{- end }}

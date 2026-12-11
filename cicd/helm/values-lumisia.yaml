@@ -1,0 +1,16 @@
+# Public routing only. Load after the Jenkins private values so old URL/cookie
+# settings cannot win. ingress.hosts and ingress.tls still serve the old hosts.
+lumisia:
+  frontendHost: fileinnout.lumisia.dev
+  apiHost: api.lumisia.dev
+  swaggerHost: swagger.lumisia.dev
+  tlsSecretName: lumisia-origin-tls
+
+backend:
+  env:
+    APP_FRONTEND_URL: 'https://{{ .Values.lumisia.frontendHost }}'
+    APP_BACKEND_URL: 'https://{{ .Values.lumisia.apiHost }}/fileinnout/api'
+    APP_EXTRA_CORS_ORIGINS: 'https://{{ .Values.lumisia.swaggerHost }},https://{{ .Values.ingress.hosts.frontend }}{{ with .Values.ingress.hosts.swagger }},https://{{ . }}{{ end }}'
+    APP_COOKIE_DOMAIN: ''
+    APP_SECURE_COOKIE: 'true'
+    SERVER_FORWARD_HEADERS_STRATEGY: framework
