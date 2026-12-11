@@ -1,0 +1,7 @@
+cr:
+  spec:
+    external_services:
+      grafana:
+        external_url: "https://grafana.lumisia.dev"
+      tracing:
+        url: "https://jaeger.lumisia.dev"

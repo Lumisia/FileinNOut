@@ -87,8 +87,8 @@ FileInNOut은 클라우드 파일 저장소, 실시간 문서 협업, 채팅, �
 
 <h2 id="서비스-도메인">라이브 데모</h2>
 <div align="center">
-<a href="https://lumisia.fileinnout.com/" target="_blank" rel="noopener noreferrer">
-<p>lumisia.fileinnout.com</p>
+<a href="https://fileinnout.lumisia.dev/" target="_blank" rel="noopener noreferrer">
+<p>fileinnout.lumisia.dev</p>
 </a>
 </div>
 
@@ -236,6 +236,15 @@ PORTONE_SECRET=your_portone_api_secret
 이 안에 있는 your_~~ 쪽들에 값들을 넣고 환경 변수에다가 .env 파일을 세팅해야 합니다.
 </details>
 
+### lumisia.dev 운영 전환
+
+Jenkins는 OCI 기본값과 비공개 설정을 먼저 읽고 마지막으로 `cicd/helm/values-lumisia.yaml`을 적용합니다. 새 프런트 주소는 `https://fileinnout.lumisia.dev`, API 기본 주소는 `https://api.lumisia.dev/fileinnout/api`입니다. 인증 메일과 초대 링크도 이 값을 사용합니다.
+
+- 원본 인증서를 `fileinnout` 네임스페이스의 TLS Secret `lumisia-origin-tls`에 설치합니다. 같은 API 호스트를 제공하는 Callog도 같은 인증서를 참조합니다.
+- Naver Developers → 애플리케이션 → API 설정 → 네이버 로그인에서 서비스 URL에 새 프런트 주소를, Callback URL에 `https://api.lumisia.dev/fileinnout/api/login/oauth2/code/naver`를 등록합니다.
+- Cloudflare R2의 `fileinnout-cloud`와 `fileinnout-workspace` → 설정 → CORS 정책에서 기존 업로드 규칙의 허용 원본에 `https://fileinnout.lumisia.dev`를 추가합니다.
+- 배포 후 새 프런트에서 로그인, 파일 업로드, 초대 메일 링크를 확인합니다. OCI에서 새 호스트의 인증서를 제공하면 Cloudflare의 `lumisia.dev` 암호화 모드를 `전체(엄격)`으로 설정합니다.
+
 <hr/>
 
 <h2 id="로컬-실행">로컬 실행</h2>
@@ -258,7 +267,7 @@ cp .env.example .env    # placeholder 값 채우기 (위 .env 섹션 참고)
 <details>
 <summary>Swagger API 문서 상세 보기</summary>
 
-<a href="https://swagger.fileinnout.com/api/swagger-ui/index.html" target="_blank"> 🚀 Swagger API 명세서 (Live)</a>
+<a href="https://swagger.lumisia.dev/api/swagger-ui/index.html" target="_blank"> 🚀 Swagger API 명세서 (Live)</a>
 <p>백엔드 API 명세와 테스트는 Swagger UI에서 확인할 수 있습니다.</p>
 </details>
 

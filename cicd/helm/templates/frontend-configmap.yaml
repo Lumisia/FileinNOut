@@ -9,6 +9,14 @@ data:
       charset utf-8;
       underscores_in_headers on;
 
+{{- with .Values.lumisia }}
+      location = /fileinnout-config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store";
+        return 200 'globalThis.FILEINNOUT_API_BASE_URL = {{ tpl $.Values.backend.env.APP_BACKEND_URL $ | toJson }};';
+      }
+{{- end }}
+
       location ^~ /assets/ {
         root /usr/share/nginx/html;
         try_files $uri =404;
@@ -51,8 +59,62 @@ data:
       }
 
       location / {
+{{- if .Values.lumisia }}
+        # Old bookmarks and emailed SPA links continue at the canonical host.
+        if ($host = {{ .Values.ingress.hosts.frontend }}) {
+          return 302 https://{{ .Values.lumisia.frontendHost }}$request_uri;
+        }
+{{- end }}
         root /usr/share/nginx/html;
         index index.html index.htm;
         try_files $uri $uri/ /index.html;
       }
     }
+{{- with .Values.lumisia }}
+
+    server {
+      listen 80;
+      server_name {{ .swaggerHost }};
+      location = / { return 302 https://{{ .swaggerHost }}/api/swagger-ui/index.html; }
+      location / { return 404; }
+    }
+
+    map $http_upgrade $fileinnout_connection {
+      default upgrade;
+      '' close;
+    }
+
+    server {
+      listen 80;
+      server_name {{ .apiHost }};
+      client_max_body_size {{ index $.Values.ingress.annotations "nginx.ingress.kubernetes.io/proxy-body-size" | default "50m" }};
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header Forwarded "";
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Port 443;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-Prefix /fileinnout/api;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $fileinnout_connection;
+      proxy_read_timeout 3600s;
+      proxy_send_timeout 3600s;
+      proxy_buffering off;
+      # Scope login, OAuth state, refresh rotation and deletion to this API.
+      proxy_cookie_path ~^/api(/.*)?$ /fileinnout/api$1;
+      proxy_cookie_path ~^/$ /fileinnout/api;
+
+      location ~ ^/fileinnout/api/(sse|ws-stomp)(/|$) {
+        rewrite ^/fileinnout(/.*)$ $1 break;
+        proxy_pass http://{{ include "wafflebear.fullname" $ }}-websocket:{{ $.Values.websocket.service.port }};
+      }
+      location = /fileinnout/api {
+        proxy_pass http://{{ include "wafflebear.fullname" $ }}-backend:{{ $.Values.backend.service.port }}/api;
+      }
+      location /fileinnout/api/ {
+        proxy_pass http://{{ include "wafflebear.fullname" $ }}-backend:{{ $.Values.backend.service.port }}/api/;
+      }
+      location / { return 404; }
+    }
+{{- end }}
