@@ -276,6 +276,9 @@ redis:
 ingress:
   enabled: true
   splitResources: false
+  # Render the Ingresses for the per-app hosts in ingress.hosts.
+  # values-lumisia.yaml turns this off: lumisia-ingress.yaml serves the public hosts.
+  legacyHosts: true
   className: "nginx"
   annotations:
     kubernetes.io/ingress.class: "nginx"
