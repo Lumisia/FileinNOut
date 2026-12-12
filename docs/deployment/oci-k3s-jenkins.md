@@ -71,27 +71,28 @@ the required Pipeline/GitHub/Matrix Authorization plugins.
 
 ## Cloudflare DNS Plan
 
-Replace the placeholders in `cicd/helm/values-oci-k3s.yaml` when domains are
-ready.
+The public hosts moved from `fileinnout.com` to `lumisia.dev` on 2026-12-12.
+Jenkins applies `cicd/helm/values-lumisia.yaml` last, so the app hosts come from
+that file.
 
 | Domain | Target |
 |---|---|
-| `lumisia.fileinnout.com` | Frontend site |
-| `api.fileinnout.com` | Backend API and realtime HTTP endpoints |
-| `swagger.fileinnout.com` | Backend Swagger UI and OpenAPI docs |
-| `jenkins.fileinnout.com` | Jenkins UI, protected only |
-| `kiali.fileinnout.com` | Public Kiali read-only UI |
-| `jaeger.fileinnout.com` | Public Jaeger query UI |
+| `fileinnout.lumisia.dev` | Frontend site |
+| `api.lumisia.dev/fileinnout/api` | Backend API and realtime HTTP endpoints (host shared with Callog by path) |
+| `swagger.lumisia.dev` | Backend Swagger UI and OpenAPI docs |
+| `jenkins.lumisia.dev` | Jenkins UI, protected only |
+| `kiali.lumisia.dev` | Public Kiali read-only UI |
+| `jaeger.lumisia.dev` | Public Jaeger query UI |
 
-Suggested public URLs:
+Public URLs:
 
-- Site: `https://lumisia.fileinnout.com`
-- API: `https://api.fileinnout.com/api`
-- Swagger: `https://swagger.fileinnout.com/api/swagger-ui/index.html`
-- Kiali: `https://kiali.fileinnout.com`
-- Jaeger: `https://jaeger.fileinnout.com`
+- Site: `https://fileinnout.lumisia.dev`
+- API: `https://api.lumisia.dev/fileinnout/api`
+- Swagger: `https://swagger.lumisia.dev/api/swagger-ui/index.html`
+- Kiali: `https://kiali.lumisia.dev`
+- Jaeger: `https://jaeger.lumisia.dev`
 
-Jenkins must never be directly public. Protect `jenkins.fileinnout.com` with
+Jenkins must never be directly public. Protect `jenkins.lumisia.dev` with
 Cloudflare Access, SSH tunneling, or an equivalent authentication layer. Kiali
 and Jaeger are intentionally public for portfolio visitors, but they must remain
 read-only and must not expose sensitive trace or request data.
@@ -103,7 +104,7 @@ k3s ingress on `localhost:80`.
 
 ## Visitor Read-only Accounts
 
-Use Cloudflare Access in front of `jenkins.fileinnout.com` so only approved
+Use Cloudflare Access in front of `jenkins.lumisia.dev` so only approved
 visitor emails can reach Jenkins. Kiali and Jaeger are public in this portfolio
 profile; keep them read-only at the application/service level.
 
@@ -144,7 +145,7 @@ before using Kiali:
 5. Public read-only ingress for Kiali and Jaeger
 
 Follow: `cicd/observability/README.md`
-- Jenkins: `https://jenkins.fileinnout.com`
+- Jenkins: `https://jenkins.lumisia.dev`
 
 ## Helm Command
 
