@@ -1,0 +1,55 @@
+# Origin certificates for the portfolio UIs on lumisia.dev.
+# cert-manager issues them through the existing ClusterIssuer
+# letsencrypt-lumisia-prod (ACME DNS-01 on Cloudflare), the same issuer and key
+# policy as the app certificates. A TLS Secret is namespace-scoped, so every
+# namespace that serves a lumisia Ingress gets its own Certificate. The Secret
+# name matches ingress-lumisia.yaml.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lumisia-origin-prod
+  namespace: observability
+spec:
+  secretName: lumisia-origin-tls
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-lumisia-prod
+  privateKey:
+    rotationPolicy: Always
+  dnsNames:
+    - grafana.lumisia.dev
+    - jaeger.lumisia.dev
+    - prometheus.lumisia.dev
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lumisia-origin-prod
+  namespace: istio-system
+spec:
+  secretName: lumisia-origin-tls
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-lumisia-prod
+  privateKey:
+    rotationPolicy: Always
+  dnsNames:
+    - kiali.lumisia.dev
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lumisia-origin-prod
+  namespace: kubernetes-dashboard
+spec:
+  secretName: lumisia-origin-tls
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-lumisia-prod
+  privateKey:
+    rotationPolicy: Always
+  dnsNames:
+    - dashboard.lumisia.dev

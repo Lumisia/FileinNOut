@@ -114,13 +114,40 @@ test('Lumisia routes opt in to the same five UI backends with namespace-local TL
   assert.doesNotMatch(readRepoFile('cicd/observability/ingress.yaml'), /lumisia\.dev/)
 })
 
-test('Lumisia values override external dashboard links only at cutover', () => {
+test('Lumisia values override external dashboard links and retire the operator Kiali ingress', () => {
   const grafana = readRepoFile('cicd/observability/values-grafana-lumisia.yaml')
   const kiali = readRepoFile('cicd/observability/values-kiali-lumisia.yaml')
   assert.match(grafana, /grafana\.ini:\s+server:\s+root_url: "https:\/\/grafana\.lumisia\.dev"/)
   assert.match(kiali, /external_services:\s+grafana:\s+external_url: "https:\/\/grafana\.lumisia\.dev"/)
   assert.match(kiali, /tracing:\s+url: "https:\/\/jaeger\.lumisia\.dev"/)
-  assert.doesNotMatch(kiali, /internal_url|in_cluster_url|ingress:|auth:/)
+  // kiali-lumisia in ingress-lumisia.yaml replaces the operator-owned Ingress.
+  assert.match(kiali, /deployment:\s+(#.*\s+)*ingress:\s+enabled: false/)
+  assert.doesNotMatch(kiali, /internal_url|in_cluster_url|override_yaml|host:|auth:/)
+})
+
+test('Lumisia certificates cover every UI host in the namespace of its Ingress', () => {
+  const route = readRepoFile('cicd/observability/ingress-lumisia.yaml')
+  const certificates = readRepoFile('cicd/observability/certificate-lumisia.yaml')
+    .trim().split(/^---\s*$/m)
+  const expected = {
+    observability: ['grafana.lumisia.dev', 'jaeger.lumisia.dev', 'prometheus.lumisia.dev'],
+    'istio-system': ['kiali.lumisia.dev'],
+    'kubernetes-dashboard': ['dashboard.lumisia.dev'],
+  }
+  assert.equal(certificates.length, Object.keys(expected).length)
+  for (const [namespace, hosts] of Object.entries(expected)) {
+    const certificate = certificates.find((item) => item.includes('namespace: ' + namespace))
+    assert.ok(certificate, namespace)
+    assert.ok(certificate.includes('kind: Certificate'))
+    assert.ok(certificate.includes('secretName: lumisia-origin-tls'))
+    assert.match(certificate, /issuerRef:[\s\S]*kind: ClusterIssuer[\s\S]*name: letsencrypt-lumisia-prod/)
+    assert.deepEqual([...certificate.matchAll(/^\s+- (\S+\.lumisia\.dev)$/gm)].map((m) => m[1]), hosts)
+    for (const host of hosts) {
+      const ingress = route.split(/^---\s*$/m).find((item) => item.includes('host: ' + host))
+      assert.ok(ingress.includes('namespace: ' + namespace), host)
+    }
+  }
+  assert.doesNotMatch(certificates.join('\n'), /staging|privateKeySecretRef|apiToken/)
 })
 
 test('Grafana values stay light and expose read-only dashboards to anonymous visitors', () => {

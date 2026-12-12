@@ -1,4 +1,4 @@
-{{- if and .Values.ingress.enabled .Values.ingress.splitResources }}
+{{- if and .Values.ingress.enabled .Values.ingress.legacyHosts .Values.ingress.splitResources }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

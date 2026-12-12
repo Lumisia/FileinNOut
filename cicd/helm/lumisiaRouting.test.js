@@ -19,12 +19,24 @@ ingress:
     swagger: old-swagger.example
 `
 
-function render(template) {
+function helmTemplate(args) {
   return execFileSync('helm', [
     'template', 'fileinnout', 'cicd/helm', '-n', 'fileinnout',
-    '-f', 'cicd/helm/values-oci-k3s.yaml', '-f', '-',
-    '-f', 'cicd/helm/values-lumisia.yaml', '-s', `templates/${template}.yaml`,
+    '-f', 'cicd/helm/values-oci-k3s.yaml', '-f', '-', ...args,
   ], { cwd: root, input: oldSettings, encoding: 'utf8' }).replaceAll('\r\n', '\n')
+}
+
+function render(template) {
+  return helmTemplate(['-f', 'cicd/helm/values-lumisia.yaml', '-s', `templates/${template}.yaml`])
+}
+
+function ingresses(manifest) {
+  return manifest.split(/^---$/m)
+    .filter((doc) => /^kind: Ingress$/m.test(doc))
+    .map((doc) => ({
+      name: doc.match(/^  name: (\S+)$/m)[1],
+      hosts: [...doc.matchAll(/- host: "([^"]+)"/g)].map((m) => m[1]),
+    }))
 }
 
 test('only the project API prefix belongs to FileinNOut on the shared host', () => {
@@ -36,7 +48,19 @@ test('only the project API prefix belongs to FileinNOut on the shared host', () 
   assert.match(ingress, /secretName: "lumisia-origin-tls"/)
   assert.match(ingress, /path: \/wss[\s\S]*?-websocket/)
   assert.match(ingress, /host: "swagger\.lumisia\.dev"[\s\S]*?path: \/api\/v3\/api-docs/)
-  assert.match(render('unified-ingress'), /host: "old-api\.example"/)
+})
+
+test('lumisia routing turns off the Ingresses for the old per-app hosts', () => {
+  const routed = ingresses(helmTemplate(['-f', 'cicd/helm/values-lumisia.yaml']))
+  assert.deepEqual(routed.map((item) => item.name), ['fileinnout-wafflebear-lumisia'])
+  assert.deepEqual(routed[0].hosts, ['fileinnout.lumisia.dev', 'api.lumisia.dev', 'swagger.lumisia.dev'])
+
+  // Without the lumisia overlay the chart keeps its old behavior.
+  const legacy = ingresses(helmTemplate([]))
+  assert.deepEqual(legacy.map((item) => item.name).sort(), [
+    'fileinnout-wafflebear', 'fileinnout-wafflebear-api-redirect', 'fileinnout-wafflebear-swagger-redirect',
+  ])
+  assert.ok(legacy.find((item) => item.name === 'fileinnout-wafflebear').hosts.includes('old-api.example'))
 })
 
 test('both deployers apply public URL and cookie settings after private values', () => {
@@ -54,7 +78,8 @@ test('both deployers apply public URL and cookie settings after private values',
   assert.match(env, /APP_BACKEND_URL: "https:\/\/api\.lumisia\.dev\/fileinnout\/api"/)
   assert.match(env, /APP_COOKIE_DOMAIN: ""/)
   assert.match(env, /APP_SECURE_COOKIE: "true"/)
-  assert.match(env, /APP_EXTRA_CORS_ORIGINS: "https:\/\/swagger\.lumisia\.dev,https:\/\/old\.example,https:\/\/old-swagger\.example"/)
+  // The old hosts no longer resolve, so they must not stay trusted CORS origins.
+  assert.match(env, /APP_EXTRA_CORS_ORIGINS: "https:\/\/swagger\.lumisia\.dev"\n/)
 })
 
 test('the frontend publishes the API base and the proxy preserves the Spring context and cookie scope', () => {

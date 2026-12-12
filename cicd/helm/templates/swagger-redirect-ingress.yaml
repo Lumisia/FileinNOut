@@ -1,4 +1,4 @@
-{{- if and .Values.ingress.enabled (not .Values.ingress.splitResources) .Values.ingress.hosts.swagger }}
+{{- if and .Values.ingress.enabled .Values.ingress.legacyHosts (not .Values.ingress.splitResources) .Values.ingress.hosts.swagger }}
 {{- $swaggerHost := .Values.ingress.hosts.swagger -}}
 # Swagger 호스트의 루트(/)는 백엔드에 매핑된 컨트롤러가 없어 404가 난다.
 # 공개 링크가 바로 열리도록 루트만 Swagger UI로 영구 리다이렉트한다.
