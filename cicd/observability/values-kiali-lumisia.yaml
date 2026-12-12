@@ -1,5 +1,10 @@
 cr:
   spec:
+    deployment:
+      # kiali-lumisia in ingress-lumisia.yaml serves Kiali now, so the
+      # operator-owned Ingress for the old host is turned off.
+      ingress:
+        enabled: false
     external_services:
       grafana:
         external_url: "https://grafana.lumisia.dev"

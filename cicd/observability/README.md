@@ -101,7 +101,12 @@ kubectl rollout restart deployment -n fileinnout
 
 ### 7. Expose Kiali and Jaeger after Cloudflare DNS is ready
 
-This manifest contains the current FileInNOut portfolio hosts:
+> Since 2026-12-12 the public hosts are on `lumisia.dev`; see
+> [Lumisia domain cutover](#lumisia-domain-cutover). This step and
+> `ingress.yaml` record the first setup on `fileinnout.com`, which no longer
+> resolves.
+
+This manifest contains the first FileInNOut portfolio hosts:
 
 - `kiali.fileinnout.com`
 - `jaeger.fileinnout.com`
@@ -171,15 +176,15 @@ Common portfolio domains:
 
 | Domain | Use |
 |---|---|
-| `lumisia.fileinnout.com` | public frontend |
-| `api.fileinnout.com` | backend API |
-| `swagger.fileinnout.com` | Swagger UI |
-| `jenkins.fileinnout.com` | Jenkins UI, private/protected only |
-| `kiali.fileinnout.com` | public Kiali read-only UI |
-| `jaeger.fileinnout.com` | public Jaeger query UI |
-| `grafana.fileinnout.com` | Grafana login for dashboard curation |
-| `prometheus.fileinnout.com` | public Prometheus target/status UI |
-| `dashboard.fileinnout.com` | public Kubernetes Dashboard, read-only |
+| `fileinnout.lumisia.dev` | public frontend |
+| `api.lumisia.dev/fileinnout/api` | backend API (the host is shared with Callog by path) |
+| `swagger.lumisia.dev` | Swagger UI |
+| `jenkins.lumisia.dev` | Jenkins UI, behind Cloudflare Access only |
+| `kiali.lumisia.dev` | public Kiali read-only UI |
+| `jaeger.lumisia.dev` | public Jaeger query UI |
+| `grafana.lumisia.dev` | Grafana dashboards for portfolio visitors |
+| `prometheus.lumisia.dev` | public Prometheus target/status UI |
+| `dashboard.lumisia.dev` | public Kubernetes Dashboard, read-only |
 
 Protect `jenkins` with Cloudflare Access, SSH tunneling, or another explicit
 authentication layer. Kiali, Jaeger, Grafana, Prometheus, and the Kubernetes
@@ -190,7 +195,7 @@ keep sensitive data out of traces, dashboards, and ConfigMaps.
 
 Use Cloudflare Access as the first gate for Jenkins visitors:
 
-1. Create a self-hosted application for `jenkins.fileinnout.com`.
+1. Create a self-hosted application for `jenkins.lumisia.dev`.
 2. Add an Access policy that includes only the visitor email addresses or the
    allowed email domain.
 3. Keep Jenkins permissions read-only after Access lets the visitor through.
@@ -214,9 +219,11 @@ is limited to the `jaeger-query` UI; do not expose the internal
 `jaeger-collector` service or OTLP ports publicly. The current ingress points
 to `jaeger-query` only.
 
-For Grafana, anonymous access is disabled. Use the generated `admin` account to
-build dashboards, snapshots, or screenshots for the portfolio. The password
-lives in the generated `grafana` Secret (never in this repo).
+For Grafana, anonymous visitors get the `Viewer` role (`auth.anonymous` in
+`values-grafana-k3s.yaml`), so portfolio reviewers see dashboards without an
+account. Use the generated `admin` account to build dashboards, snapshots, or
+screenshots. The password lives in the generated `grafana` Secret (never in
+this repo).
 
 For Prometheus, there is no user/role model. The UI is read-only by default
 (admin API and lifecycle endpoints stay disabled), so "visitor account" does
@@ -254,14 +261,53 @@ credentials, or point Cloudflare DNS at the node.
 
 ## Lumisia domain cutover
 
-On the OCI cluster, install the signed origin certificate as `lumisia-origin-tls` in
-`observability`, `istio-system`, and `kubernetes-dashboard`. Confirm the intended
-Cloudflare Access rules for the new hostnames and the origin firewall before
-publishing. The portfolio base configuration permits anonymous viewers.
+Done on 2026-12-12. The `fileinnout.com` hosts no longer resolve. To repeat it on
+a rebuilt cluster:
 
-Apply `kubectl apply -f cicd/observability/ingress-lumisia.yaml` to add the five
-new hostnames. On the existing Grafana and Kiali operator Helm release upgrades,
-append `-f cicd/observability/values-grafana-lumisia.yaml` and
-`-f cicd/observability/values-kiali-lumisia.yaml`, respectively, after their
-existing values. This changes the links shown in the UI while preserving internal
-service addresses and the operator-owned Kiali ingress.
+1. Issue the origin certificates. cert-manager issues them through the
+   ClusterIssuer `letsencrypt-lumisia-prod` (ACME DNS-01 on Cloudflare), the same
+   issuer the app certificates use. A TLS Secret is namespace-scoped, so
+   `certificate-lumisia.yaml` creates one Certificate in each of `observability`,
+   `istio-system`, and `kubernetes-dashboard`, each writing `lumisia-origin-tls`.
+
+   ```bash
+   kubectl apply -f cicd/observability/certificate-lumisia.yaml
+   for ns in observability istio-system kubernetes-dashboard; do
+     kubectl -n "$ns" wait --for=condition=Ready certificate/lumisia-origin-prod --timeout=300s
+   done
+   ```
+
+2. Add the five hostnames:
+
+   ```bash
+   kubectl apply -f cicd/observability/ingress-lumisia.yaml
+   ```
+
+3. Upgrade Grafana and the Kiali operator with the Lumisia values on top of
+   their existing values. Grafana gets the new `root_url`. Kiali gets the new
+   Grafana and Jaeger links, and its operator-owned Ingress is turned off
+   because `kiali-lumisia` replaces it.
+
+   ```bash
+   helm -n observability upgrade grafana grafana/grafana --version 10.5.15 \
+     --reuse-values -f cicd/observability/values-grafana-lumisia.yaml --wait
+   helm -n kiali-operator upgrade kiali-operator kiali/kiali-operator --version 2.27.0 \
+     --reuse-values -f cicd/observability/values-kiali-lumisia.yaml --wait
+   ```
+
+4. Remove the Ingresses that `ingress.yaml` created for the old hosts:
+
+   ```bash
+   kubectl -n observability delete ingress grafana jaeger prometheus
+   kubectl -n kubernetes-dashboard delete ingress kubernetes-dashboard
+   ```
+
+5. In Cloudflare, point the request-header rule that gives Dashboard visitors
+   the read-only viewer token at `dashboard.lumisia.dev`. The token lives only in
+   that rule, never in this repo.
+
+6. When every proxied `lumisia.dev` host serves a valid origin certificate, set
+   the zone's SSL/TLS encryption mode to Full (strict).
+
+A new Kiali pod can crash once on start with `no route to host` while the node
+finishes wiring its network; it is ready after the automatic restart.
