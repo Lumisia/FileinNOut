@@ -1,4 +1,4 @@
-{{- if and .Values.ingress.enabled (not .Values.ingress.splitResources) }}
+{{- if and .Values.ingress.enabled .Values.ingress.legacyHosts (not .Values.ingress.splitResources) }}
 {{- $apiHost := default .Values.ingress.hosts.backend .Values.ingress.hosts.api -}}
 {{- $swaggerHost := default "" .Values.ingress.hosts.swagger -}}
 apiVersion: networking.k8s.io/v1
