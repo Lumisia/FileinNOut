@@ -296,19 +296,19 @@ cp .env.example .env    # placeholder 값 채우기 (위 .env 섹션 참고)
 <p>k3s 클러스터 위에서 운영 중인 옵저버빌리티 / 운영 도구 대시보드입니다. 관측 UI는 익명 read-only로 공개되어 있습니다.</p>
 
 <div align="center">
-<a href="https://grafana.fileinnout.com/d/rYdddlPWk/node-exporter-full?orgId=1&from=now-5m&to=now&timezone=browser&var-ds_prometheus=PBFA97CFB590B2093&var-job=kubernetes-service-endpoints&var-nodename=instance20260526051902&var-node=10.0.0.164:9100&refresh=1m" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white" alt="Grafana"/></a>
-<a href="https://prometheus.fileinnout.com/targets" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white" alt="Prometheus"/></a>
-<a href="https://jaeger.fileinnout.com/search?end=1781757710987000&limit=20&lookback=1h&maxDuration&minDuration&service=jaeger-all-in-one&start=1781754110987000" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Jaeger-66CFE3?style=for-the-badge&logo=jaeger&logoColor=black" alt="Jaeger"/></a>
-<a href="https://kiali.fileinnout.com/kiali/console/mesh?duration=300&refresh=60000&meshLayout=dagre" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Kiali-466BB0?style=for-the-badge&logo=istio&logoColor=white" alt="Kiali"/></a>
-<a href="https://dashboard.fileinnout.com" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Kubernetes_Dashboard-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white" alt="Kubernetes Dashboard"/></a>
-<a href="https://swagger.fileinnout.com/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger"/></a>
+<a href="https://grafana.lumisia.dev/d/rYdddlPWk/node-exporter-full?orgId=1&from=now-5m&to=now&timezone=browser&refresh=1m" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white" alt="Grafana"/></a>
+<a href="https://prometheus.lumisia.dev/targets" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white" alt="Prometheus"/></a>
+<a href="https://jaeger.lumisia.dev/search?limit=20&lookback=1h&service=jaeger-all-in-one" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Jaeger-66CFE3?style=for-the-badge&logo=jaeger&logoColor=black" alt="Jaeger"/></a>
+<a href="https://kiali.lumisia.dev/kiali/console/mesh?duration=300&refresh=60000&meshLayout=dagre" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Kiali-466BB0?style=for-the-badge&logo=istio&logoColor=white" alt="Kiali"/></a>
+<a href="https://dashboard.lumisia.dev" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Kubernetes_Dashboard-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white" alt="Kubernetes Dashboard"/></a>
+<a href="https://swagger.lumisia.dev/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger"/></a>
 </div>
 
 <hr/>
 
 <h2 id="배포-서버">서비스 도메인 / 배포 서버</h2>
 
-<p>OCI 단일 노드(k3s) 위에서 ingress-nginx로 라우팅되는 배포 서버 목록입니다. (TLS 인증서: <code>*.fileinnout.com</code>)</p>
+<p>OCI 단일 노드(k3s) 위에서 ingress-nginx로 라우팅되는 배포 서버 목록입니다. (TLS 인증서: <code>lumisia.dev</code> 호스트별 발급)</p>
 
 <table>
 <thead>
@@ -320,32 +320,32 @@ cp .env.example .env    # placeholder 값 채우기 (위 .env 섹션 참고)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://grafana.fileinnout.com" target="_blank" rel="noopener noreferrer">grafana.fileinnout.com</a></td>
+<td><a href="https://grafana.lumisia.dev" target="_blank" rel="noopener noreferrer">grafana.lumisia.dev</a></td>
 <td>메트릭 시각화 대시보드</td>
 <td>Grafana · Node Exporter Full 등 · 익명 Viewer 공개</td>
 </tr>
 <tr>
-<td><a href="https://prometheus.fileinnout.com" target="_blank" rel="noopener noreferrer">prometheus.fileinnout.com</a></td>
+<td><a href="https://prometheus.lumisia.dev" target="_blank" rel="noopener noreferrer">prometheus.lumisia.dev</a></td>
 <td>메트릭 수집 / 쿼리</td>
 <td>Prometheus · PromQL · <code>/targets</code> 스크랩 상태</td>
 </tr>
 <tr>
-<td><a href="https://jaeger.fileinnout.com" target="_blank" rel="noopener noreferrer">jaeger.fileinnout.com</a></td>
+<td><a href="https://jaeger.lumisia.dev" target="_blank" rel="noopener noreferrer">jaeger.lumisia.dev</a></td>
 <td>분산 트레이싱</td>
 <td>Jaeger all-in-one · Istio 텔레메트리 추적</td>
 </tr>
 <tr>
-<td><a href="https://kiali.fileinnout.com/kiali" target="_blank" rel="noopener noreferrer">kiali.fileinnout.com</a></td>
+<td><a href="https://kiali.lumisia.dev/kiali" target="_blank" rel="noopener noreferrer">kiali.lumisia.dev</a></td>
 <td>서비스 메시 관측</td>
 <td>Kiali · Istio mesh 토폴로지 · anonymous view-only</td>
 </tr>
 <tr>
-<td><a href="https://dashboard.fileinnout.com" target="_blank" rel="noopener noreferrer">dashboard.fileinnout.com</a></td>
+<td><a href="https://dashboard.lumisia.dev" target="_blank" rel="noopener noreferrer">dashboard.lumisia.dev</a></td>
 <td>쿠버네티스 클러스터 관리 UI</td>
 <td>Kubernetes Dashboard · k3s 워크로드/리소스 조회</td>
 </tr>
 <tr>
-<td><a href="https://swagger.fileinnout.com/" target="_blank" rel="noopener noreferrer">swagger.fileinnout.com</a></td>
+<td><a href="https://swagger.lumisia.dev/" target="_blank" rel="noopener noreferrer">swagger.lumisia.dev</a></td>
 <td>API 명세 / 테스트</td>
 <td>springdoc Swagger UI · 백엔드 OpenAPI 문서</td>
 </tr>
