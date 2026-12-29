@@ -32,17 +32,7 @@ public class UserDto {
     @Builder
     public record OAuth(String email, String name, String provider, boolean enable, String role) {
         public static OAuth from(Map<String, Object> attributes, String provider) {
-            if (provider.equals("google")) {
-                String email = (String) attributes.get("email");
-                String name = (String) attributes.get("name");
-                return OAuth.builder()
-                        .email(email)
-                        .name(name)
-                        .provider(provider)
-                        .enable(true)
-                        .role("ROLE_USER")
-                        .build();
-            } else if (provider.equals("kakao")) {
+            if (provider.equals("kakao")) {
                 String providerId = ((Long) attributes.get("id")).toString();
                 String email = providerId + "@kakao.social";
                 Map properties = (Map) attributes.get("properties");
