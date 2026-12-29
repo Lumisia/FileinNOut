@@ -1,0 +1,87 @@
+@font-face {
+  font-family: Pretendard;
+  src: url('./PretendardVariable.woff2') format('woff2');
+  font-weight: 45 920;
+  font-display: swap;
+}
+
+/* Keep the introduction and the two game canvases independent of the work UI. */
+body:has(.account-page, .main-layout, .standalone-page, .ro-layout) {
+  --bg-main: #fff;
+  --bg-secondary: #f5f9fe;
+  --bg-elevated: #fff;
+  --bg-input: #eef5fe;
+  --bg-sidebar: #edf6ff;
+  --text-main: #102d53;
+  --text-secondary: #314f72;
+  --text-muted: #516985;
+  --text-inverse: #fff;
+  --border-color: #dbe6f3;
+  --border-strong: #b7cbe2;
+  --accent: #115dd9;
+  --accent-hover: #074da9;
+  --accent-soft: #e9f3ff;
+  --danger: #bc2947;
+  --sky: #d7eeff;
+  --sky-deep: #b6deff;
+  --focus: #004cad;
+  --shadow-sm: 0 3px 10px #133c7009;
+  --shadow-md: 0 12px 32px #133c7014;
+  --shadow-lg: 0 19px 60px #132e501c, 0 5px 15px #132e500a;
+  font-family: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  text-underline-offset: 3px;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: var(--border-strong) transparent;
+}
+.dark body:has(.account-page, .main-layout, .standalone-page, .ro-layout) {
+  --bg-main: #12243b;
+  --bg-secondary: #0b192c;
+  --bg-elevated: #182e49;
+  --bg-input: #203854;
+  --bg-sidebar: #112844;
+  --text-main: #f3f8ff;
+  --text-secondary: #d4e6fc;
+  --text-muted: #a9c1df;
+  --text-inverse: #09234a;
+  --border-color: #304b6d;
+  --border-strong: #537299;
+  --accent: #89c5ff;
+  --accent-hover: #afd8ff;
+  --accent-soft: #1b3b63;
+  --danger: #ff9eae;
+  --sky: #173454;
+  --sky-deep: #234c78;
+  --focus: #b7dcff;
+  --shadow-sm: 0 4px 12px #00102530;
+  --shadow-md: 0 12px 32px #00102545;
+  --shadow-lg: 0 16px 45px #00102566;
+}
+:where(.main-layout, .account-page, .standalone-page, .ro-layout, [role='dialog'])
+  :where(button, a, summary, select, [role='button']):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+:is(.main-layout, .account-page, .standalone-page, .ro-layout) ::selection {
+  background: #115dd9;
+  color: white;
+}
+:where(.main-layout, .standalone-page, .ro-layout) :is(button, select):not(:disabled) {
+  cursor: pointer;
+}
+:where(.main-layout, .standalone-page, .ro-layout) :is(h1, h2, h3) {
+  letter-spacing: -0.03em;
+  word-break: keep-all;
+}
+.main-layout .main-content {
+  container: workspace / inline-size;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.account-page, .main-layout, .standalone-page, .ro-layout) * {
+    transition-duration: 0s;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

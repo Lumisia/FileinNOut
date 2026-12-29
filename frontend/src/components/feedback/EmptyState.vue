@@ -11,8 +11,11 @@ defineProps({
 </script>
 
 <template>
-  <div class="empty-state" role="status">
-    <span class="empty-state__icon" aria-hidden="true">
+  <div class="empty-state" :class="{ 'first-upload':icon.includes('cloud-arrow-up') }" role="status">
+    <div v-if="icon.includes('cloud-arrow-up')" class="empty-art" aria-hidden="true">
+      <img src="@/assets/sky/folder.png" alt=""/>
+    </div>
+    <span v-else class="empty-state__icon" aria-hidden="true">
       <i :class="icon"></i>
     </span>
     <p v-if="title" class="empty-state__title">{{ title }}</p>
@@ -31,8 +34,13 @@ defineProps({
   gap: 0.55rem;
   padding: 3rem 1.5rem;
   text-align: center;
-  border: 1px dashed var(--border-color);
-  border-radius: 1.25rem;
+  min-height: min(48svh, 500px);
+  justify-content:center;
+  word-break:keep-all;
+}
+
+.empty-state:not(.first-upload) {
+  border-radius:16px;
   background: color-mix(in srgb, var(--bg-elevated, var(--bg-main)) 70%, transparent);
 }
 
@@ -50,14 +58,15 @@ defineProps({
 }
 
 .empty-state__title {
-  font-size: 1rem;
+  font-size: 22px;
+  letter-spacing:-.03em;
   font-weight: 800;
   color: var(--text-main);
 }
 
 .empty-state__desc {
   max-width: 30rem;
-  font-size: 0.86rem;
+  font-size: 15px;
   line-height: 1.6;
   color: var(--text-muted);
 }
@@ -68,5 +77,14 @@ defineProps({
   flex-wrap: wrap;
   gap: 0.55rem;
   justify-content: center;
+}
+.empty-art {position:relative;margin-bottom:10px}
+.empty-art img {width:122px;filter:drop-shadow(0 12px 12px #2877bf25)}
+.empty-state__title {font-weight:730}
+@media(max-width:600px){
+ .empty-state {min-height:320px;padding:28px 18px}
+ .empty-art img {width:94px}
+ .empty-state__desc {max-width:250px;line-height:1.55}
+ .empty-state__title {font-size:20px}
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { computed, ref, watch } from "vue";
 import api from "@/plugins/axiosinterceptor.js";
 import { fetchChatShareOverview, shareChatsWithTargets } from "@/api/groupApi";
@@ -159,6 +160,8 @@ const submitInvite = async () => {
     isSubmitting.value = false;
   }
 };
+const panel = ref(null)
+useFocusTrap(() => props.isOpen, panel, {onEsc:handleClose})
 </script>
 
 <template>
@@ -168,17 +171,16 @@ const submitInvite = async () => {
   >
     <div class="group-chat-modal__backdrop" @click="handleClose"></div>
 
-    <div class="group-chat-modal__panel">
+    <div class="group-chat-modal__panel" ref="panel" role="dialog" aria-modal="true" aria-labelledby="chat-room-title-heading" tabindex="-1">
       <header class="group-chat-modal__header">
         <div>
-          <p class="group-chat-modal__eyebrow">Group Share</p>
-          <h2 class="group-chat-modal__title">{{ modalTitle }}</h2>
+          <h2 id="chat-room-title-heading" class="group-chat-modal__title">{{ modalTitle }}</h2>
           <p class="group-chat-modal__description">{{ modalDescription }}</p>
         </div>
 
         <button
           type="button"
-          class="group-chat-modal__close"
+          class="group-chat-modal__close" aria-label="채팅방 설정 닫기"
           :disabled="isSubmitting"
           @click="handleClose"
         >
@@ -290,12 +292,11 @@ const submitInvite = async () => {
 .group-chat-modal__panel {
   position: relative;
   width: min(840px, 100%);
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
   overflow: auto;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius:18px;
   background: var(--bg-main);
-  box-shadow: 0 30px 60px rgba(15, 23, 42, 0.24);
+  box-shadow:var(--shadow-lg);
 }
 
 .group-chat-modal__header,
@@ -315,13 +316,7 @@ const submitInvite = async () => {
   border-top: 1px solid var(--border-color);
 }
 
-.group-chat-modal__eyebrow {
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #0284c7;
-}
+.group-chat-modal__header {background:linear-gradient(150deg,var(--sky),var(--bg-main));border:0}
 
 .group-chat-modal__title {
   margin-top: 0.3rem;
@@ -453,5 +448,17 @@ const submitInvite = async () => {
 .group-chat-modal__close:disabled {
   cursor: not-allowed;
   opacity: 0.68;
+}
+.group-chat-modal__header {align-items:flex-start;word-break:keep-all}
+.group-chat-modal__title {font-size:23px;letter-spacing:-.03em;margin:0;color:var(--text-main)}
+.group-chat-modal__description {color:var(--text-muted)}
+.group-chat-modal__footer {flex-wrap:wrap;gap:8px}
+.group-chat-modal__footer button {min-height:44px;border-radius:100px}
+.group-chat-modal__primary {background:var(--accent);color:var(--text-inverse)}
+.group-chat-modal__primary:hover:not(:disabled) {background:var(--accent-hover)}
+.group-chat-modal__field input {font-size:16px;border-radius:12px}
+@media(max-width:560px) {
+ .group-chat-modal {padding:8px}
+ .group-chat-modal__body,.group-chat-modal__header,.group-chat-modal__footer {padding:16px}
 }
 </style>

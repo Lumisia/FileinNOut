@@ -63,14 +63,14 @@ const handleSaveRole = async () => {
 
     <div
       ref="panelRef"
-      class="relative bg-[var(--bg-main)] border border-[var(--border-color)] w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+      class="relative bg-[var(--bg-main)] w-full max-w-md rounded-2xl shadow-[var(--shadow-lg)] max-h-[92dvh] overflow-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="role-modal-title"
       tabindex="-1"
     >
 
-      <div class="p-6 pb-4">
+      <div class="p-5 bg-[var(--bg-sidebar)]">
         <h2 id="role-modal-title" class="text-xl font-bold text-[var(--text-main)]">권한 설정</h2>
         <p class="text-sm text-[var(--text-muted)] mt-1">이 페이지에 참여 중인 멤버의 권한을 관리하세요.</p>
       </div>
@@ -113,7 +113,7 @@ const handleSaveRole = async () => {
         >취소</button>
         <button 
           @click="handleSaveRole"
-          class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2 rounded-lg text-sm font-bold shadow-lg shadow-blue-500/20 transition-all"
+          class="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] px-8 py-3 rounded-full text-sm font-bold transition-colors"
         >
           저장
         </button>

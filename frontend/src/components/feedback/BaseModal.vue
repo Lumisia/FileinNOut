@@ -152,11 +152,10 @@ onBeforeUnmount(() => {
 
 .base-modal__panel {
   width: min(32rem, 100%);
-  max-height: calc(100vh - 2.5rem);
+  max-height: calc(100dvh - 2.5rem);
   overflow-y: auto;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: 1.1rem;
+  border-radius: 16px;
   box-shadow: var(--shadow-lg);
   outline: none;
 }
@@ -166,12 +165,13 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.1rem 1.25rem 0.75rem;
+  padding:20px 22px;
+  background:linear-gradient(170deg,var(--sky),var(--bg-elevated));
 }
 
 .base-modal__title {
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size:20px;
+  font-weight:730;
   color: var(--text-main);
 }
 

@@ -30,6 +30,7 @@ const scrollContainer = ref(null)
 let stompClient = null
 let presenceHeartbeatTimer = null
 let activePresenceRoomId = null
+let disposed = false
 
 const HEARTBEAT_INTERVAL_MS = 60 * 1000
 
@@ -581,11 +582,16 @@ const startPresenceHeartbeat = (roomId) => {
 }
 
 const enterRoomPresence = async (roomId) => {
-  if (!roomId) return
+  if (!roomId || disposed) return false
 
   await api.post(`/chatRoom/${roomId}/enter`)
-  activePresenceRoomId = roomId
+  // 입장 응답 전에 닫힌 창이 타이머나 소켓을 다시 만들지 않도록 한다.
+  if (disposed) {
+    await leaveRoomPresence(roomId)
+    return false
+  }
   startPresenceHeartbeat(roomId)
+  return true
 }
 
 const leaveRoomPresence = async (roomId = activePresenceRoomId) => {
@@ -645,15 +651,17 @@ const deleteMessage = async () => {
 onMounted(async () => {
   window.addEventListener('click', closeMessageMenu)
   window.addEventListener('keydown', handleWindowKeydown)
-  await enterRoomPresence(props.room.id)
+  if (!(await enterRoomPresence(props.room.id))) return
   requestNotificationPermission()
   await fetchHistory(true)
+  if (disposed) return
   initObserver()
   initChat()
   markAsRead()
 })
 
 onUnmounted(() => {
+  disposed = true
   window.removeEventListener('click', closeMessageMenu)
   window.removeEventListener('keydown', handleWindowKeydown)
   leaveRoomPresence().catch((error) => {
@@ -668,17 +676,18 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
   if (oldRoomId && oldRoomId !== newRoomId) {
     await leaveRoomPresence(oldRoomId)
   }
-  await enterRoomPresence(newRoomId)
+  if (!(await enterRoomPresence(newRoomId))) return
   markAsRead()
   await fetchHistory(true)
+  if (disposed) return
   initObserver()
   initChat()
 })
 </script>
 
 <template>
-  <div class="flex flex-col h-full overflow-hidden relative">
-    <div ref="scrollContainer" class="flex-1 overflow-y-auto p-5 space-y-4">
+  <div class="chat-conversation flex flex-col h-full overflow-hidden relative">
+    <div ref="scrollContainer" class="flex-1 overflow-y-auto p-5 space-y-4" role="log" aria-label="대화 내용">
       <div id="chat-top-sensor" style="height: 1px; margin-bottom: -1px;"></div>
 
       <div v-if="isLoading && !isLastPage" class="flex justify-center py-2">
@@ -687,7 +696,9 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
         </span>
       </div>
 
-      <!-- v-for 바깥 div는 단순 래퍼 -->
+      <p v-if="!isLoading && isLastPage && !chatMessages.length" class="conversation-empty">
+        아직 메시지가 없어요. 첫 메시지를 보내 보세요.
+      </p>
       <div v-for="msg in chatMessages" :key="msg.id">
 
         <!-- 시스템 메시지 -->
@@ -707,20 +718,20 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
             />
             <div
               v-else
-              class="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-white text-[10px] font-bold"
+              class="w-8 h-8 rounded-full bg-[#115dd9] flex items-center justify-center text-white text-[10px] font-bold"
             >
               {{ msg.sender?.charAt(0)?.toUpperCase() }}
             </div>
           </div>
 
-          <div :class="['flex flex-col max-w-[75%]', msg.isMe ? 'items-end' : 'items-start']">
-            <p class="text-[10px] font-bold text-[var(--text-muted)] mb-1">{{ msg.sender }}</p>
+          <div :class="['flex flex-col min-w-0 max-w-[80%]', msg.isMe ? 'items-end' : 'items-start']">
+            <p class="text-xs font-semibold text-[var(--text-muted)] mb-1">{{ msg.sender }}</p>
 
-            <div :class="['flex items-end gap-2', msg.isMe ? 'flex-row-reverse' : '']">
+            <div :class="['flex max-w-full items-end gap-2', msg.isMe ? 'flex-row-reverse' : '']">
               <div
                 :class="[
-                  'p-3 rounded-2xl text-xs break-words',
-                  msg.isMe ? 'bg-[#4169E1] text-white' : 'bg-[var(--bg-input)] text-[var(--text-main)]',
+                  'message-body px-4 py-3 rounded-2xl text-[15px] leading-relaxed',
+                  msg.isMe ? 'bg-[#115dd9] text-white' : 'bg-[var(--bg-input)] text-[var(--text-main)]',
                   msg.isPending ? 'opacity-60' : ''
                 ]"
                 @contextmenu="openMessageMenu($event, msg)"
@@ -745,7 +756,7 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
                   <i class="fa-solid fa-file text-lg"></i>
                   <div class="flex flex-col">
                     <span class="font-bold truncate max-w-[150px]">{{ msg.fileName }}</span>
-                    <span class="text-[9px] opacity-70">{{ formatFileSize(msg.fileSize) }}</span>
+                    <span class="text-xs">{{ formatFileSize(msg.fileSize) }}</span>
                   </div>
                   <i class="fa-solid fa-download ml-1"></i>
                 </a>
@@ -758,7 +769,7 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
                   <i class="fa-solid fa-cloud-arrow-down text-lg"></i>
                   <div class="flex flex-col">
                     <span class="font-bold truncate max-w-[150px]">{{ msg.fileName }}</span>
-                    <span class="text-[9px] opacity-70">{{ formatFileSize(msg.fileSize) }} · 드라이브</span>
+                    <span class="text-xs">{{ formatFileSize(msg.fileSize) }} · 드라이브</span>
                   </div>
                 </button>
                 <!-- 텍스트 -->
@@ -768,11 +779,11 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
               <div :class="['flex flex-col gap-0.5', msg.isMe ? 'items-end' : 'items-start']">
                 <span
                   v-if="msg.messageUnreadCount > 0"
-                  class="text-[9px] text-blue-400 font-bold whitespace-nowrap"
+                  class="text-xs text-[var(--accent)] font-bold whitespace-nowrap"
                 >
                   {{ msg.messageUnreadCount }}
                 </span>
-                <span class="text-[9px] text-gray-400 whitespace-nowrap">
+                <span class="text-xs text-[var(--text-muted)] whitespace-nowrap">
                   {{ formatTime(msg.time) }}
                 </span>
               </div>
@@ -851,32 +862,32 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
           class="hidden"
           @change="handleDriveFileShare"
         />
-        <div class="absolute left-2 top-1/2 -translate-y-1/2 flex gap-1 z-10">
+        <div class="message-attachments">
           <button
             @click="fileInput.click()"
-            class="text-gray-400 hover:text-[#4169E1] transition"
-            title="파일 직접 업로드"
+            class="text-gray-400 hover:text-[var(--accent)] transition"
+            aria-label="파일 직접 업로드" title="파일 직접 업로드"
           >
             <i class="fa-solid fa-paperclip"></i>
           </button>
           <button
             @click="driveFileInput.click()"
-            class="text-gray-400 hover:text-[#4169E1] transition"
-            title="드라이브 파일 공유"
+            class="text-gray-400 hover:text-[var(--accent)] transition"
+            aria-label="드라이브 파일 공유" title="드라이브 파일 공유"
           >
-            <i class="fa-solid fa-cloud-arrow-up text-[11px]"></i>
+            <i class="fa-solid fa-cloud-arrow-up"></i>
           </button>
         </div>
         <input
           v-model="newMessage"
           @keydown.enter.prevent="sendMessage"
           type="text"
-          placeholder="메시지 입력..."
-          class="w-full border border-gray-200 rounded-lg pl-16 pr-9 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          autocomplete="off" placeholder="메시지 입력" aria-label="메시지 입력"
+          class="message-input w-full border border-[var(--border-color)] rounded-2xl text-base bg-[var(--bg-secondary)] focus:outline-none focus:border-[var(--accent)]"
         />
         <button
-          @click="sendMessage"
-          class="absolute right-3 top-1/2 -translate-y-1/2 text-[#4169E1]"
+          aria-label="메시지 보내기" @click="sendMessage"
+          class="message-send"
         >
           <i class="fa-solid fa-paper-plane"></i>
         </button>
@@ -884,3 +895,18 @@ watch(() => props.room.id, async (newRoomId, oldRoomId) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.conversation-empty {font-size:15px;text-align:center;color:var(--text-muted);padding:32px 18px;line-height:1.6;word-break:keep-all}
+.chat-conversation [role=log] {background:linear-gradient(180deg,var(--bg-secondary),var(--bg-main) 260px)}
+.message-body {min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.message-body img {max-width:min(100%,200px)}
+.message-input {height:54px;padding:0 52px 0 100px}
+.message-attachments,.message-send {position:absolute;top:50%;transform:translateY(-50%);display:flex}
+.message-attachments {left:4px;gap:2px;color:var(--text-secondary)}
+.message-send {right:4px;color:var(--accent)}
+.message-attachments button,.message-send {width:44px;height:44px;display:grid;place-items:center;color:inherit;border-radius:12px}
+.message-send {color:var(--accent)}
+.message-attachments button:hover,.message-send:hover {background:var(--accent-soft);color:var(--accent)}
+.chat-conversation input::placeholder {color:var(--text-muted)}
+</style>

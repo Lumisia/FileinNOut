@@ -43,19 +43,19 @@ onUnmounted(() => {
 
 <template>
   <div class="flex-1 overflow-y-auto p-2 relative">
-    <div
+    <button type="button"
       v-for="room in rooms"
       :key="room.id"
       @click="emit('select-room', room)"
       @contextmenu="handleContextMenu($event, room)" 
-      class="flex items-center gap-4 p-4 rounded-xl hover:bg-[var(--bg-input)] cursor-pointer transition-colors group"
+      class="chat-row flex w-full text-left items-center gap-3 p-4 rounded-xl hover:bg-[var(--bg-input)] cursor-pointer transition-colors group"
     >
-      <div class="w-10 h-10 rounded-lg bg-[#1cacff]/10 flex items-center justify-center text-[#1cacff] group-hover:bg-[#1cacff] group-hover:text-white transition-all">
+      <div class="w-11 h-11 shrink-0 rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
         <i :class="['fa-solid', room.icon]"></i>
       </div>
       <div class="flex-1 min-w-0">
         <div class="flex justify-between items-center">
-          <p class="text-sm font-bold text-[var(--text-main)] truncate">{{ room.name }}</p>
+          <p class="text-base font-bold text-[var(--text-main)] truncate">{{ room.name }}</p>
           <!-- 안 읽은 메시지 뱃지 -->
     <span
       v-if="room.unreadCount > 0"
@@ -72,7 +72,7 @@ onUnmounted(() => {
         </div>
         <p class="text-xs text-[var(--text-muted)] truncate mt-0.5">{{ room.lastMsg }}</p>
       </div>
-    </div>
+    </button>
 
     <div 
       v-if="menuVisible" 

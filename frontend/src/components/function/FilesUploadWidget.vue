@@ -1055,33 +1055,11 @@ onBeforeUnmount(() => {
 }
 
 .upload-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-  padding: 0.95rem 1rem;
-  border: 1px solid var(--border-color);
-  border-radius: 1rem;
-  background: linear-gradient(
-    135deg,
-    var(--bg-elevated),
-    color-mix(in srgb, var(--bg-elevated) 84%, var(--accent) 16%)
-  );
-  color: var(--text-main);
-  font-size: 0.95rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  display:flex; align-items:center; justify-content:center; width:100%; gap:9px; min-height:48px;
+  font-size:15px; font-weight:670; padding:10px 12px; border-radius:100px;
+  background:var(--accent); color:var(--text-inverse);
 }
-
-.upload-trigger:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-color) 55%);
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.12);
-}
-
+.upload-trigger:hover { background:var(--accent-hover) }
 .upload-trigger__count {
   min-width: 1.5rem;
   padding: 0.12rem 0.4rem;

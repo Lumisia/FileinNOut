@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { computed, ref, watch } from "vue";
 import { useFileStore } from "@/stores/useFileStore";
 import { useViewStore } from "@/stores/viewStore";
@@ -763,7 +763,7 @@ const onDropToParentNavigator = async (event) => {
   <div class="file-collection-shell">
     <div
       v-if="canSelect"
-      class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+      class="selection-row"
     >
       <label class="inline-flex items-center gap-2 text-sm font-semibold text-gray-700">
         <input
@@ -782,7 +782,7 @@ const onDropToParentNavigator = async (event) => {
 
     <div
       v-if="viewMode === 'table'"
-      class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+      class="file-table" tabindex="0" role="region" aria-label="파일 목록"
     >
       <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-slate-50">
@@ -840,7 +840,7 @@ const onDropToParentNavigator = async (event) => {
                 v-if="canSelect"
                 type="checkbox"
                 class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                :checked="selectedIdSet.has(String(file.id))"
+                :aria-label="getFileName(file) + ' 선택'" :checked="selectedIdSet.has(String(file.id))"
                 @change="toggleFileSelection(file.id, $event.target.checked)"
               />
             </td>
@@ -887,7 +887,7 @@ const onDropToParentNavigator = async (event) => {
 
             <td class="px-6 py-4">
               <div class="min-w-0">
-                <button type="button" @click.stop="handlePrimaryAction(file)" class="file-entry__title block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline cursor-pointer">{{ getFileName(file) }}</button>
+                <button type="button" :title="getFileName(file)" @click.stop="handlePrimaryAction(file)" class="file-entry__title block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline cursor-pointer">{{ getFileName(file) }}</button>
                 <p class="mt-1 truncate text-xs text-gray-400">
                   {{ file.sharedWithMe ? getSharedSourceLabel(file) : (canManageSentShare(file) ? getSentShareLabel(file) : (file.location || '홈')) }}
                 </p>
@@ -1044,7 +1044,7 @@ const onDropToParentNavigator = async (event) => {
             <input
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              :checked="selectedIdSet.has(String(file.id))"
+              :aria-label="getFileName(file) + ' 선택'" :checked="selectedIdSet.has(String(file.id))"
               @change="toggleFileSelection(file.id, $event.target.checked)"
             />
           </label>
@@ -1105,7 +1105,7 @@ const onDropToParentNavigator = async (event) => {
         </div>
 
         <div class="mt-4">
-          <button type="button" @click.stop="handlePrimaryAction(file)" class="block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline cursor-pointer">{{ getFileName(file) }}</button>
+          <button type="button" :title="getFileName(file)" @click.stop="handlePrimaryAction(file)" class="block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline cursor-pointer">{{ getFileName(file) }}</button>
           <p v-if="viewMode !== 'icon'" class="file-entry__meta mt-1 text-xs text-gray-400">
             {{ file.sharedWithMe ? getSharedSourceLabel(file) : (canManageSentShare(file) ? getSentShareLabel(file) : (file.type === 'folder' ? '폴더' : (getFileExtension(file) || '-').toUpperCase())) }}
           </p>
@@ -1480,4 +1480,68 @@ const onDropToParentNavigator = async (event) => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.file-table {overflow-x:auto; background:var(--bg-main);border-radius:16px}
+.file-table thead {background:var(--bg-input)}
+.file-table th {color:var(--text-secondary);white-space:nowrap;letter-spacing:0;font-size:13px;font-weight:610}
+.file-table :is(th,td) {padding:14px 12px}
+.file-table td {vertical-align:middle}
+.file-table tr td:nth-child(3) {min-width:175px;overflow-wrap:anywhere}
+.file-table tbody tr:hover {background-color:var(--bg-input)}
+.file-table :is(th,td):first-child {padding-left:18px}
+.file-table :is(th,td):last-child {padding-right:18px}
+.file-table :is(.text-gray-800,.text-gray-900) {color:var(--text-main)}
+.file-table tbody {background-color:var(--bg-main)}
+.file-table :is(.text-gray-500,.text-gray-600) {color:var(--text-muted)}
+
+.selection-row {display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.selection-row label {cursor:pointer;color:var(--text-secondary);min-height:32px}
+.selection-row p {color:var(--text-muted);font-size:13px}
+.file-table table {table-layout:fixed;width:100%}
+.file-table th:nth-child(1){width:54px}
+.file-table th:nth-child(2){width:88px}
+.file-table th:nth-child(4){width:80px}
+.file-table th:nth-child(5){width:96px}
+.file-table th:nth-child(6){width:135px}
+.file-table th:nth-child(7){width:118px}
+.file-table th:nth-child(8){width:192px}
+.file-table .status-pill,.file-table .action-button {white-space:nowrap}
+.file-table .action-button {min-height:34px;padding:6px 9px}
+.file-table td:nth-child(4) {overflow-wrap:anywhere}
+.file-table td:nth-child(6) {word-break:keep-all}
+.file-entry__details dt {flex:none}
+.file-entry__details dd {min-width:0;white-space:normal;word-break:keep-all;text-align:right}
+.file-entry {min-width:0;box-shadow:none;border-color:var(--border-color)}
+.file-entry .text-gray-400 {color:var(--text-muted)}
+@container workspace (max-width:1000px) {
+ .file-table table,.file-table tbody {display:block}
+ .file-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .file-table tbody tr {display:grid; grid-template-columns:24px 48px minmax(0,1fr) auto; grid-template-areas:'check thumb name status' 'check thumb meta meta' 'actions actions actions actions'; padding:14px 16px; align-items:center;gap:5px 10px}
+ .file-table tbody tr td:nth-child(n) {padding:0;min-width:0;font-size:13px;overflow-wrap:anywhere}
+ .file-table td:nth-child(1) {grid-area:check}
+ .file-table td:nth-child(2) {grid-area:thumb}
+ .file-table td:nth-child(3) {grid-area:name}
+ .file-table .file-entry__title {white-space:normal;font-size:15px;overflow-wrap:anywhere}
+ .file-table tbody tr td:nth-child(4) {grid-area:meta;justify-self:start;max-width:50px}
+ .file-table tbody tr td:nth-child(5) {grid-area:meta;justify-self:start;margin-left:55px}
+ .file-table tbody tr td:nth-child(6) {grid-area:meta;justify-self:end;text-align:right}
+ .file-table td:nth-child(7) {grid-area:status;max-width:120px}
+ .file-table td:nth-child(8) {grid-area:actions}
+ .file-table td:nth-child(8)>div {margin-top:4px}
+ .file-table .action-button {background:var(--bg-input);min-height:38px;padding:6px 14px}
+ .file-table .action-button:hover {background:var(--accent-soft)}
+}
+@container workspace (max-width:640px) {
+ .file-table tbody tr {grid-template-columns:20px 40px minmax(0,1fr) auto;grid-template-areas:'check thumb name name' 'meta meta meta meta' 'status status status status' 'actions actions actions actions';gap:9px 8px;padding:16px 12px}
+ .file-table .thumb-shell {width:40px;height:40px}
+ .file-table tbody tr td:nth-child(6) {max-width:calc(100% - 128px);font-size:12px}
+ .file-table td:nth-child(7) {max-width:100%}
+ .file-table td:nth-child(8)>div {justify-content:start}
+ .file-table .status-pill {font-size:12px;padding:4px 9px}
+ .file-table .action-button {min-height:40px;padding:6px 10px}
+ .file-card-grid,.file-icon-grid {grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),1fr))}
+ .file-entry {padding:14px}
+ .file-entry .file-entry__preview--card {height:100px}
+ .file-entry .mt-4 button.truncate {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+
 </style>

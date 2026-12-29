@@ -368,10 +368,10 @@ const handleSave = async () => {
     >
       <header class="settings-modal__header">
         <div>
-          <p class="settings-modal__eyebrow">Account Center</p>
+          <img src="@/assets/sky/brand.png" alt="" width="50" />
           <h2 id="profile-modal-title" class="settings-modal__title">설정</h2>
         </div>
-        <button type="button" class="settings-close" @click="emit('close')">
+        <button type="button" aria-label="설정 닫기" class="settings-close" @click="emit('close')">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </header>
@@ -382,7 +382,7 @@ const handleSave = async () => {
             v-for="tab in tabs"
             :key="tab.id"
             type="button"
-            class="settings-sidebar__item"
+            class="settings-sidebar__item" :aria-pressed="activeTab === tab.id"
             :class="{ 'is-active': activeTab === tab.id }"
             @click="handleTabSelect(tab.id)"
           >
@@ -407,8 +407,10 @@ const handleSave = async () => {
                   <span v-else>{{ profileInitials }}</span>
                 </div>
                 <div class="profile-hero__copy">
-                  <span class="settings-pill settings-pill--blue">{{ profileForm.membershipLabel }}</span>
-                  <h3>{{ profileForm.displayName }}</h3>
+                  <div class="profile-name">
+                    <h3>{{ profileForm.displayName }}</h3>
+                    <span class="settings-pill settings-pill--blue">{{ profileForm.membershipLabel }}</span>
+                  </div>
                   <p>{{ profileForm.email }}</p>
                   <div class="profile-hero__actions">
                     <button type="button" class="settings-ghost-button" :disabled="isUploadingImage" @click="openProfileImagePicker">
@@ -613,10 +615,10 @@ const handleSave = async () => {
   height: min(88vh, 860px);
   flex-direction: column;
   overflow: hidden;
-  border-radius: 2rem;
-  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  border:0;
   background: var(--bg-elevated);
-  box-shadow: 0 32px 80px color-mix(in srgb, #020617 18%, transparent);
+  box-shadow:var(--shadow-lg);
 }
 
 .settings-modal__header,
@@ -634,13 +636,7 @@ const handleSave = async () => {
   border-bottom: none;
 }
 
-.settings-modal__eyebrow {
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #0ea5e9;
-}
+.settings-modal__header > div {display:flex;align-items:center;gap:12px}
 
 .settings-modal__title {
   margin-top: 0.3rem;
@@ -694,8 +690,8 @@ const handleSave = async () => {
 }
 
 .settings-sidebar__item.is-active {
-  background: rgba(14, 165, 233, 0.12);
-  color: #0369a1;
+  background:var(--bg-main);
+  color:var(--accent);
 }
 
 .settings-sidebar__submenu {
@@ -982,13 +978,13 @@ const handleSave = async () => {
 
 .settings-primary-link,
 .settings-primary-button {
-  background: #0284c7;
-  color: white;
+  background:var(--accent);
+  color:var(--text-inverse);
 }
 
 .settings-primary-link:hover,
 .settings-primary-button:hover {
-  background: #0369a1;
+  background:var(--accent-hover);
 }
 
 .settings-secondary-button,
@@ -1054,5 +1050,40 @@ const handleSave = async () => {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+.settings-modal__header,.settings-modal__footer {padding:16px 24px;background:var(--bg-main)}
+.settings-modal__title {margin:0;font-size:24px;letter-spacing:-.032em}
+.settings-modal__body {min-width:0}
+.settings-sidebar {background:linear-gradient(var(--sky),var(--bg-sidebar));padding:16px 12px;overflow:auto;gap:5px}
+.settings-sidebar__item {flex:none;gap:10px;min-height:44px;padding:10px 14px;white-space:nowrap;border-radius:12px;font-weight:610}
+.settings-sidebar__item:hover {color:var(--accent);background:var(--bg-main)}
+.settings-content {background:var(--bg-main);min-width:0}
+.settings-pane {gap:22px}
+.settings-pane .profile-hero,.settings-card,.billing-summary,.storage-panel {border-radius:16px}
+.settings-pane .profile-hero {background:var(--bg-sidebar);border:0;gap:16px}
+.profile-hero__copy {min-width:0;overflow-wrap:anywhere}
+.profile-name {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
+.profile-name h3 {font-weight:740}
+.profile-name .settings-pill {white-space:nowrap}
+.profile-avatar {background:var(--accent);color:var(--text-inverse);border-radius:50%}
+.settings-pill {background:var(--bg-main);color:var(--accent)}
+.settings-field {min-width:0}
+.settings-input {font-size:16px;min-width:0;width:100%;border-radius:12px}
+@media(max-width:960px) {
+ .settings-modal__body {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .settings-sidebar {padding:8px 12px}
+ .settings-sidebar__item {scroll-margin-inline:12px}
+}
+@media(max-width:580px) {
+ .settings-overlay.active {padding:0}
+ .settings-modal {width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+ .settings-modal__header,.settings-modal__footer {padding:12px 16px;gap:8px}
+ .settings-content {padding:16px}
+ .settings-modal__footer {flex-wrap:wrap;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .settings-modal__actions {margin-left:auto}
+ .profile-avatar {width:60px;height:60px}
+ .settings-pane .profile-hero {display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;padding:16px}
+ .profile-hero__actions {grid-column:1/-1}
+ .settings-card,.billing-summary,.storage-panel {padding:16px}
 }
 </style>

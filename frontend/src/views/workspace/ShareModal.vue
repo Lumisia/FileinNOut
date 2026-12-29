@@ -160,16 +160,16 @@ const handleSaveStatus = async () => {
 
     <div
       ref="panelRef"
-      class="relative flex h-[min(82vh,760px)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[var(--bg-main)] shadow-2xl"
+      class="relative flex h-[min(92dvh,760px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-[var(--bg-main)] shadow-[var(--shadow-lg)]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"
       tabindex="-1"
     >
-      <div class="shrink-0 border-b border-[var(--border-color)] p-6">
+      <div class="shrink-0 bg-[var(--bg-sidebar)] p-4 sm:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="share-modal-title" class="text-2xl font-black text-[var(--text-main)]">워크스페이스 공유</h2>
+          <h2 id="share-modal-title" class="text-2xl font-bold text-[var(--text-main)]">워크스페이스 공유</h2>
           <p class="mt-1 text-sm text-[var(--text-muted)]">
             공개 링크를 관리하고, 사용자와 그룹을 선택해 워크스페이스를 공유할 수 있습니다.
           </p>
@@ -180,8 +180,8 @@ const handleSaveStatus = async () => {
             v-for="status in ['Private', 'Shared', 'Public']"
             :key="status"
             type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-bold transition-all"
-            :class="privacyStatus === status ? 'bg-white text-sky-600 shadow-sm dark:bg-slate-700' : 'text-[var(--text-muted)]'"
+            class="rounded-lg px-4 py-2 text-sm font-semibold transition-colors" :aria-pressed="privacyStatus === status"
+            :class="privacyStatus === status ? 'bg-[var(--bg-main)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-muted)]'"
             @click="privacyStatus = status"
           >
             {{ status === "Private" ? "개인" : status === "Shared" ? "공유" : "공개" }}

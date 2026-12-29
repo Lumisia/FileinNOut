@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import FilePreviewModal from "@/components/FilePreviewModal.vue";
@@ -229,7 +229,7 @@ const hasSearchFilters = computed(() => (
 ));
 
 const hasActiveFilters = computed(() => hasSearchFilters.value || sortOption.value !== "updatedAt-desc");
-const layoutGuideLabel = "배치";
+const layoutGuideLabel = "페이지당 표시";
 const layoutGuideSummary = computed(() => (
   `${pageSize.value}`
 ));
@@ -946,13 +946,13 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="mb-5 overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-sm">
+    <div class="file-heading">
       <div class="toolbar-shell">
         <div class="toolbar-copy">
           <div class="toolbar-overview">
             <div class="toolbar-overview__main">
               <div class="toolbar-overview__title-wrap">
-                <h2 class="toolbar-overview__title">{{ title }}</h2>
+                <h1 class="toolbar-overview__title">{{ title }}</h1>
                 <p class="toolbar-overview__meta">{{ toolbarMetaLabel }}</p>
               </div>
               <div class="toolbar-overview__slots">
@@ -968,10 +968,10 @@ onMounted(() => {
             </div>
             <button v-if="hasActiveFilters" type="button" class="toolbar-reset" @click="resetFilters">{{ resetFiltersLabel }}</button>
           </div>
-          <div v-if="showFolderNavigation" class="toolbar-folder-panel">
+          <div v-if="showFolderNavigation && fileStore.currentFolder" class="toolbar-folder-panel">
             <div class="toolbar-folder-panel__header">
               <div class="min-w-0">
-                <p class="toolbar-folder-panel__label">{{ "현재 위치" }}</p>
+                <p class="sr-only">{{ "현재 위치" }}</p>
                 <div class="toolbar-folder-panel__path">
                   <template v-for="segment in folderPathSegments" :key="segment.id ?? 'root'">
                     <button type="button" class="breadcrumb-button" @click="navigateToFolder(segment.id)">{{ segment.name }}</button>
@@ -993,29 +993,29 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="toolbar-controls">
+        <div class="toolbar-controls" :class="{ custom:layoutPreset === 'custom' }">
           <label class="file-filter">
             <span class="file-filter__label">{{ "정렬" }}</span>
             <select v-model="sortOption" class="file-filter__input"><option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select>
           </label>
-          <label class="file-filter">
-            <span class="file-filter__label">{{ layoutGuideLabel }}</span>
+          <div class="file-filter">
+            <label for="page-preset" class="file-filter__label">{{ layoutGuideLabel }}</label>
             <div class="file-filter__inline-grid file-filter__inline-grid--layout">
-              <select :value="layoutPreset" class="file-filter__input" @change="setLayoutPreset($event.target.value)">
+              <select id="page-preset" :value="layoutPreset" class="file-filter__input" @change="setLayoutPreset($event.target.value)">
                 <option v-for="option in visibleLayoutPresetOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
-              <input v-if="layoutPreset === 'custom'" :value="customLayoutColumns" type="number" min="5" max="20" class="file-filter__input" :placeholder="'가로 5~20'" @input="setCustomLayoutColumns($event.target.value)" />
-              <input v-if="layoutPreset === 'custom'" :value="customLayoutRows" type="number" min="5" max="20" class="file-filter__input" :placeholder="'세로 5~20'" @input="setCustomLayoutRows($event.target.value)" />
+              <input v-if="layoutPreset === 'custom'" :value="customLayoutColumns" type="number" min="5" max="20" class="file-filter__input" aria-label="가로 개수" :placeholder="'가로 5~20'" @input="setCustomLayoutColumns($event.target.value)" />
+              <input v-if="layoutPreset === 'custom'" :value="customLayoutRows" type="number" min="5" max="20" class="file-filter__input" aria-label="세로 개수" :placeholder="'세로 5~20'" @input="setCustomLayoutRows($event.target.value)" />
               
             </div>
-            <p class="file-filter__hint">{{ layoutGuideHint }}</p>
-          </label>
+            <p class="sr-only">{{ layoutGuideHint }}</p>
+          </div>
           <div class="file-filter">
-            <span class="file-filter__label">{{ "보기 모드" }}</span>
+            <span class="file-filter__label">보기 방식</span>
             <div class="toolbar-toggle-group">
-              <button type="button" class="view-toggle" :class="{ 'is-active': viewMode === 'table' }" @click="setViewMode('table')">{{ "리스트" }}</button>
-              <button type="button" class="view-toggle" :class="{ 'is-active': viewMode === 'grid' }" @click="setViewMode('grid')">{{ "카드" }}</button>
-              <button type="button" class="view-toggle" :class="{ 'is-active': viewMode === 'icon' }" @click="setViewMode('icon')">{{ "아이콘" }}</button>
+              <button type="button" class="view-toggle" :aria-pressed="viewMode === 'table'" :class="{ 'is-active': viewMode === 'table' }" @click="setViewMode('table')"><i aria-hidden="true" class="fa-solid fa-list"></i>{{ "리스트" }}</button>
+              <button type="button" class="view-toggle" :aria-pressed="viewMode === 'grid'" :class="{ 'is-active': viewMode === 'grid' }" @click="setViewMode('grid')"><i aria-hidden="true" class="fa-solid fa-table-cells-large"></i>{{ "카드" }}</button>
+              <button type="button" class="view-toggle" :aria-pressed="viewMode === 'icon'" :class="{ 'is-active': viewMode === 'icon' }" @click="setViewMode('icon')"><i aria-hidden="true" class="fa-solid fa-grip"></i>{{ "아이콘" }}</button>
             </div>
           </div>
         </div>
@@ -1366,12 +1366,11 @@ onMounted(() => {
   100% { background-position: -120% 0; }
 }
 
-.toolbar-shell { display: grid; gap: 1rem; align-items: stretch; padding: 1.15rem 1.2rem 1.2rem; background: linear-gradient(180deg, color-mix(in srgb, var(--bg-secondary) 74%, var(--bg-main) 26%) 0%, var(--bg-elevated) 62%); border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent); border-radius: 1.7rem; box-shadow: var(--shadow-sm); }
 .toolbar-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.72rem; }
-.toolbar-overview { border-radius: 1.3rem; border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent); background: color-mix(in srgb, var(--bg-elevated) 84%, var(--bg-input) 16%); padding: 1rem 1.05rem; }
+
 .toolbar-overview__main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.9rem; }
 .toolbar-overview__title-wrap { min-width: 0; }
-.toolbar-overview__title { font-size: 1.32rem; font-weight: 800; line-height: 1.1; color: var(--text-main); }
+
 .toolbar-overview__meta { margin-top: 0.32rem; font-size: 0.88rem; color: var(--text-muted); }
 .toolbar-overview__slots { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
 .toolbar-copy__actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
@@ -1382,9 +1381,9 @@ onMounted(() => {
 .empty-cta { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; background: var(--accent, #2563eb); border: 1px solid transparent; padding: 0.6rem 1.15rem; font-size: 0.84rem; font-weight: 800; color: #fff; cursor: pointer; transition: filter 0.18s ease; }
 .empty-cta:hover { filter: brightness(1.05); }
 .toolbar-reset:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 36%, transparent); }
-.toolbar-folder-panel { display: grid; gap: 0.85rem; border-radius: 1.3rem; border: 1px solid color-mix(in srgb, var(--border-color) 88%, transparent); background: color-mix(in srgb, var(--bg-elevated) 90%, var(--bg-input) 10%); padding: 1rem 1.05rem; }
+
 .toolbar-folder-panel__header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.85rem; }
-.toolbar-folder-panel__label { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+
 .toolbar-folder-panel__path { margin-top: 0.4rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.24rem; font-size: 0.95rem; color: var(--text-secondary); }
 .toolbar-folder-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
 .toolbar-inline-button { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--border-color); background: color-mix(in srgb, var(--bg-main) 90%, var(--bg-input) 10%); padding: 0.5rem 0.9rem; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease; }
@@ -1395,8 +1394,8 @@ onMounted(() => {
 .toolbar-folder-stat { border-radius: 1.1rem; border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent); background: color-mix(in srgb, var(--bg-main) 82%, var(--bg-input) 18%); padding: 0.9rem 0.95rem; }
 .toolbar-folder-stat__label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); }
 .toolbar-folder-stat__value { margin-top: 0.38rem; font-size: 1.5rem; font-weight: 800; color: var(--text-main); }
-.toolbar-controls { display: grid; gap: 0.9rem; align-items: end; border-radius: 1.35rem; border: 1px solid color-mix(in srgb, var(--border-color) 90%, transparent); background: color-mix(in srgb, var(--bg-elevated) 82%, var(--bg-input) 18%); padding: 1rem; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-inverse) 6%, transparent); }
-.toolbar-toggle-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+
 .file-pagination-bar { display: grid; gap: 0.85rem; align-items: center; position: relative; z-index: 1; margin-bottom: calc(var(--upload-panel-safe-space, 0px) * 0.4); }
 .file-pagination-bar__pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .file-pagination-bar__spacer { display: none; }
@@ -1407,9 +1406,9 @@ onMounted(() => {
 .file-filter__input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
 .file-filter__inline-grid { display: grid; gap: 0.55rem; }
 .file-filter__inline-grid--layout { grid-template-columns: minmax(0, 1fr); }
-.file-filter__hint { font-size: 0.75rem; color: var(--text-muted); }
-.view-toggle { border-radius: 999px; border: 1px solid var(--border-strong); background: color-mix(in srgb, var(--bg-main) 85%, var(--bg-input) 15%); padding: 0.68rem 0.95rem; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); transition: all 0.18s ease; }
-.view-toggle.is-active { border-color: color-mix(in srgb, var(--accent) 34%, transparent); background: var(--accent-soft); color: var(--accent); }
+
+
+
 .batch-button { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0.55rem 0.9rem; font-size: 0.8rem; font-weight: 700; transition: background-color 0.18s ease, color 0.18s ease; }
 .page-button { display: inline-flex; min-width: 2.3rem; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--border-color); background: color-mix(in srgb, var(--bg-main) 90%, var(--bg-input) 10%); padding: 0.45rem 0.8rem; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); transition: all 0.18s ease; }
 .page-button.is-active { border-color: var(--accent); background: var(--accent); color: var(--text-inverse); box-shadow: 0 10px 20px color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -1423,11 +1422,47 @@ onMounted(() => {
 }
 
 @media (min-width: 960px) {
-  .toolbar-shell { grid-template-columns: minmax(0, 1.2fr) minmax(340px, 0.98fr); }
-  .toolbar-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+
   .toolbar-folder-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .file-pagination-bar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .file-pagination-bar__pages { justify-self: center; }
   .file-pagination-bar__spacer { display: block; }
+}
+
+.file-heading {margin:0 0 26px}
+.toolbar-shell {display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:22px 24px}
+.toolbar-overview__title {font-size:34px;letter-spacing:-.038em;line-height:1.22;font-weight:775;color:var(--text-main)}
+.toolbar-overview__meta {font-size:14px; margin-top:6px}
+.toolbar-overview__slots:empty {display:none}
+.toolbar-folder-panel {display:grid;gap:12px}
+.toolbar-folder-panel__path {margin-top:0;overflow-wrap:anywhere}
+.toolbar-controls {display:flex; align-items:flex-start; gap:14px; min-width:0}
+.file-filter {gap:6px}
+.file-filter__label {font-size:13px;font-weight:570;color:var(--text-secondary)}
+.file-filter__input {border-radius:11px; padding:0 12px; font-size:14px; min-height:42px; background:var(--bg-main); border-color:var(--border-color); min-width:98px}
+.file-filter__inline-grid--layout {grid-template-columns:minmax(100px,1fr)}
+.toolbar-toggle-group {display:flex; padding:3px; border-radius:12px; gap:2px; background:var(--bg-main); border:1px solid var(--border-color)}
+.view-toggle {display:inline-flex;gap:6px;align-items:center;justify-content:center;color:var(--text-secondary);border-radius:9px;min-height:34px; padding:5px 10px;font-size:14px;font-weight:550;white-space:nowrap}
+.view-toggle i {font-size:13px}
+.view-toggle.is-active {color:var(--accent);background:var(--accent-soft);font-weight:690}
+.view-toggle:hover {color:var(--accent);background:var(--bg-input)}
+.empty-cta {font-weight:660;color:var(--text-inverse);min-height:46px; font-size:15px; padding-inline:24px}
+.empty-cta:hover {background:var(--accent-hover)}
+@container workspace (max-width: 780px) {
+ .toolbar-overview__title {font-size:30px}
+ .toolbar-controls {width:100%;display:grid;grid-template-columns:minmax(135px,1.3fr) minmax(106px,1fr) auto; gap:12px}
+ .toolbar-shell {gap:18px}
+ .file-heading {margin-bottom:20px}
+ .toolbar-copy {width:100%}
+}
+@container workspace (max-width: 560px) {
+ .toolbar-controls {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ .file-filter:last-child {grid-column:1/-1}
+ .file-filter:last-child .file-filter__label {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .view-toggle {flex:1;min-height:38px;padding:5px 2px}
+ .file-filter__input {font-size:15px;padding-inline:8px}
+ .file-filter__inline-grid--layout {grid-template-columns:minmax(0,1fr)}
+ .file-filter__input {min-width:0}
 }
 </style>

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PortOne from "@portone/browser-sdk/v2";
-import IntrodHeader from "@/components/IntrodHeader.vue";
+
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFileStore } from "@/stores/useFileStore";
 import { createOrder, verifyOrder } from "@/api/ordersApi";
@@ -249,19 +249,18 @@ const startCheckout = async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900">
-    <IntrodHeader />
+  <div class="standalone-page membership-page">
+    <header><RouterLink to="/"><img src="@/assets/sky/brand.png" width="58" alt="" />FileInNOut</RouterLink>
+      <RouterLink :to="authStore.isLogin ? '/main/home' : '/login'">{{ authStore.isLogin ? '파일 홈' : '로그인' }}</RouterLink>
+    </header>
 
     <main class="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 pb-16 pt-14 lg:px-10">
-      <section class="rounded-[2rem] border border-slate-200 bg-white px-7 py-8 shadow-sm lg:px-10 lg:py-10">
+      <section class="plans-intro">
         <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-3xl">
-            <p class="text-sm font-black uppercase tracking-[0.22em] text-sky-600">Annual Billing</p>
-            <h1 class="mt-4 text-4xl font-black tracking-tight text-slate-950 lg:text-5xl">
-              멤버십 플랜과 추가 저장용량을 분리해서 선택해 주세요
-            </h1>
+            <h1>멤버십과 저장용량</h1>
             <p class="mt-4 text-base leading-7 text-slate-600">
-              멤버십 플랜은 저장 공간과 기능이 함께 바뀌고, 추가 저장용량은 현재 멤버십 기능을 유지한 채 용량만 더해집니다.
+              결제 연동을 보여 주는 시연 화면입니다. 멤버십으로 기능과 저장 공간을 함께 바꾸거나, 지금 쓰는 기능을 유지하고 용량만 늘릴 수 있어요.
             </p>
           </div>
 
@@ -373,7 +372,6 @@ const startCheckout = async () => {
         </div>
 
         <aside class="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm lg:sticky lg:top-8 lg:h-fit">
-          <p class="text-sm font-black uppercase tracking-[0.2em] text-slate-400">Checkout</p>
           <h2 class="mt-3 text-3xl font-black text-slate-950">{{ selectedProduct.label }}</h2>
           <p class="mt-3 text-sm leading-6 text-slate-600">{{ selectedProduct.description }}</p>
 
@@ -389,7 +387,7 @@ const startCheckout = async () => {
             <div class="mt-4 border-t border-slate-200 pt-4">
               <div class="flex items-end justify-between gap-4">
                 <div>
-                  <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Total</p>
+                  <p class="text-sm font-semibold text-slate-600">합계</p>
                   <p class="mt-2 text-3xl font-black text-slate-950">
                     {{ selectedProduct.price > 0 ? `${formatKrw(selectedProduct.price)}원` : "무료" }}
                   </p>
@@ -400,7 +398,7 @@ const startCheckout = async () => {
           </div>
 
           <div class="mt-6 rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5">
-            <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">포함 내용</p>
+            <p class="text-sm font-semibold text-slate-600">포함 내용</p>
             <ul class="mt-3 space-y-2 text-sm text-slate-700">
               <li v-for="feature in selectedFeatureList" :key="feature" class="feature-row">{{ feature }}</li>
             </ul>
@@ -408,7 +406,7 @@ const startCheckout = async () => {
 
           <button
             type="button"
-            class="mt-6 w-full rounded-full bg-sky-600 px-5 py-3.5 text-sm font-black text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-sky-300"
+            class="checkout-action"
             :disabled="
               isProcessing ||
               selectedProduct.price <= 0 ||
@@ -420,7 +418,7 @@ const startCheckout = async () => {
           </button>
 
           <p class="mt-4 text-xs leading-6 text-slate-500">
-            결제가 완료되면 멤버십 정보와 저장 공간이 즉시 갱신됩니다.
+            결제 시연용입니다. 실제 카드 정보는 입력하지 마세요.
           </p>
 
           <div
@@ -577,4 +575,19 @@ const startCheckout = async () => {
   font-weight: 700;
   color: #0f172a;
 }
+.membership-page {min-height:100svh;background:linear-gradient(178deg,var(--sky),var(--bg-secondary) 460px);word-break:keep-all}
+.membership-page header {margin:auto;padding:24px clamp(20px,4vw,40px);max-width:80rem;display:flex;align-items:center;justify-content:space-between}
+.membership-page header a {display:inline-flex;align-items:center;gap:10px;font-weight:670}
+.membership-page header a:first-child {font-size:23px;font-weight:820;letter-spacing:-.037em}
+.membership-page main {padding-top:30px}
+.plans-intro h1 {font-size:clamp(32px,4vw,52px);line-height:1.2;font-weight:780;letter-spacing:-.038em}
+.plans-intro .bg-slate-100 {border-radius:16px;background:var(--bg-main)}
+.membership-page .billing-card {border-radius:16px;background:var(--bg-main);border-color:var(--border-color);min-height:0;box-shadow:none}
+.membership-page .billing-card.is-selected {outline:2px solid var(--accent);background:var(--accent-soft);border-color:transparent}
+.membership-page :is(h2,h3,.text-slate-950,.text-slate-900,.billing-card__price,.billing-card__name) {color:var(--text-main)}
+.membership-page :is(.text-slate-500,.text-slate-600,.text-slate-700) {color:var(--text-secondary)}
+.checkout-action {margin-top:24px;width:100%;min-height:50px;border-radius:100px;padding:12px 18px;background:var(--accent);color:var(--text-inverse);font-size:16px;font-weight:660}
+.checkout-action:enabled:hover {background:var(--accent-hover)}
+.checkout-action:disabled {cursor:not-allowed;background:var(--bg-input);color:var(--text-muted)}
+@media(max-width:550px){.membership-page main{padding:8px 18px 36px;gap:24px}.membership-page h2{font-size:21px}}
 </style>

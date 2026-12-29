@@ -15,6 +15,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -57,8 +58,12 @@ public class SecurityConfig {
             config.userInfoEndpoint(
                     endpoint -> endpoint.userService(oAuth2UserService)
             );
-            config.failureHandler((request, response, exception) ->
-                    response.sendRedirect(frontendUrl + "/login?error=oauth2"));
+            config.failureHandler((request, response, exception) -> {
+                boolean conflict = exception instanceof OAuth2AuthenticationException oauth
+                        && OAuth2UserService.ACCOUNT_CONFLICT.equals(oauth.getError().getErrorCode());
+                String code = conflict ? OAuth2UserService.ACCOUNT_CONFLICT : "oauth2";
+                response.sendRedirect(frontendUrl + "/login?error=" + code);
+            });
             config.successHandler(oAuth2AuthenticationSuccessHandler);
         });
 

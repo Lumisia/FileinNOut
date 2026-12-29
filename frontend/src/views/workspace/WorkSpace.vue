@@ -984,7 +984,8 @@ onBeforeUnmount(async () => {
   <div class="workspace-layout">
     <div class="editor-shell">
       <div class="editor-header">
-        <input :value="title" placeholder="제목 없음" class="title-input" @input="handleTitleInput" />
+        <img class="title-notebook" src="@/assets/sky/write.png" width="50" alt=""/>
+        <input aria-label="문서 제목" :value="title" placeholder="제목 없음" class="title-input" @input="handleTitleInput" />
 
         <div class="user-presence-wrapper">
           <button ref="presenceBtnRef" class="presence-toggle-btn" @click.stop="togglePresence">
@@ -1048,8 +1049,8 @@ onBeforeUnmount(async () => {
           </Teleport>
         </div>
 
-        <div class="flex items-center gap-2">
-          <span v-if="saveIndicator" class="save-indicator" :class="`save-indicator--${saveIndicator.tone}`">
+        <div class="editor-actions flex items-center gap-2">
+          <span role="status" v-if="saveIndicator" class="save-indicator" :class="`save-indicator--${saveIndicator.tone}`">
             <span class="save-indicator__dot"></span>
             {{ saveIndicator.text }}
           </span>
@@ -1211,7 +1212,7 @@ onBeforeUnmount(async () => {
           <div>
             <p class="workspace-assets__summary workspace-assets__summary--plain">첨부 파일 {{ workspaceAssets.length }}개</p>
             <p class="workspace-assets__hint workspace-assets__hint--plain">
-              업로드한 파일은 오른쪽 플로팅 목록에서 바로 저장하거나 확인할 수 있습니다.
+              {{ hasWorkspaceAssets ? '첨부 목록에서 파일을 확인하거나 드라이브에 저장할 수 있어요.' : '문서에 함께 볼 자료를 추가해 보세요.' }}
             </p>
             <p class="workspace-assets__summary">
               이미지 {{ workspaceImages.length }}개 · 파일 {{ workspaceFiles.length }}개
@@ -1225,7 +1226,7 @@ onBeforeUnmount(async () => {
               이미지 업로드
             </button>
             <button type="button" class="asset-action-btn asset-action-btn--secondary" :disabled="workspaceAssetUploading" @click="triggerFileSelect">
-              파일 업로드
+              파일 추가
             </button>
           </div>
         </div>
@@ -1314,7 +1315,7 @@ onBeforeUnmount(async () => {
       </div>
     </div>
 
-    <aside class="workspace-floating-sidebar">
+    <aside v-if="hasWorkspaceAssets" class="workspace-floating-sidebar">
       <div class="workspace-floating-panel">
         <div class="workspace-floating-panel__header">
           <div><h3>첨부 파일</h3></div>
@@ -1388,28 +1389,18 @@ onBeforeUnmount(async () => {
 </template>
 
 <style scoped>
-:root {
-  --editor-bg: #ffffff;
-  --editor-text: #1f2937;
-  --editor-border: #e5e7eb;
-  --editor-input-bg: #ffffff;
-}
-
-:global(html.dark) {
-  --editor-bg: #1e1e1e;
-  --editor-text: #e5e7eb;
-  --editor-border: #333333;
-  --editor-input-bg: #2d2d2d;
-}
-
 .workspace-layout {
+  --editor-bg:var(--bg-main);
+  --editor-text:var(--text-main);
+  --editor-border:var(--border-color);
+  --editor-input-bg:var(--bg-input);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 286px;
   gap: 24px;
   align-items: start;
   max-width: 1380px;
-  margin: 24px auto;
-  padding: 0 20px 28px;
+  margin:0 auto;
+  padding:0 0 28px;
 }
 
 .editor-shell {
@@ -1419,7 +1410,7 @@ onBeforeUnmount(async () => {
   background: var(--editor-bg);
   color: var(--editor-text);
   border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--shadow-sm);
   transition: background 0.3s, color 0.3s;
 }
 
@@ -1767,12 +1758,6 @@ onBeforeUnmount(async () => {
 
 .workspace-assets__actions .asset-action-btn:first-of-type { display: none; }
 
-.workspace-assets__actions .asset-action-btn--secondary { font-size: 0; }
-.workspace-assets__actions .asset-action-btn--secondary::after {
-  content: "파일 추가";
-  font-size: 14px;
-}
-
 .workspace-assets__error {
   margin-top: 12px;
   color: #dc2626;
@@ -1915,7 +1900,7 @@ onBeforeUnmount(async () => {
   border-radius: 18px;
   border: 1px solid var(--editor-border);
   background: color-mix(in srgb, var(--editor-bg) 96%, #eff6ff 4%);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+  box-shadow: none;
 }
 
 .workspace-floating-panel__header {
@@ -2129,21 +2114,45 @@ onBeforeUnmount(async () => {
 
 :deep(.ce-block h1) { font-size: 40px !important; font-weight: 700; }
 
-@media (max-width: 1100px) {
-  .workspace-layout { grid-template-columns: minmax(0, 1fr); }
-  .workspace-floating-sidebar { position: static; }
-  .workspace-floating-panel   { max-height: none; }
-}
 
-@media (max-width: 900px) {
-  .editor-header,
-  .workspace-assets__header { flex-direction: column; align-items: stretch; }
-  .workspace-assets__actions { justify-content: flex-start; }
+.editor-shell:only-child {grid-column:1/-1}
+.editor-header {padding:24px 26px 18px;gap:9px;flex-wrap:wrap;border:0}
+.editor-header .title-input {min-width:130px;font-size:26px;line-height:1.3;letter-spacing:-.03em;font-weight:740;padding:7px 4px;background:transparent;border:1px solid transparent;text-overflow:ellipsis}
+.editor-header .title-input:focus {outline:2px solid var(--accent)}
+.title-notebook {width:46px}
+.editor-header .save-btn {min-height:40px;border-radius:100px;background:var(--accent);color:var(--text-inverse);padding:8px 17px}
+.editor-header .save-btn:hover:not(:disabled) {background:var(--accent-hover)}
+.editor-header .presence-toggle-btn {padding:8px 12px;min-height:40px;color:var(--text-secondary);font-size:14px;border-radius:100px;background:var(--bg-input)}
+.editor-header .user-count-badge {background:var(--accent);color:var(--text-inverse)}
+.editor-actions {flex-wrap:wrap; margin-left:auto}
+.workspace-assets {padding:13px 28px;background:var(--bg-sidebar);border-bottom:none}
+.workspace-assets__header {align-items:center}
+.workspace-assets__summary--plain {font-size:15px;font-weight:675;color:var(--text-main);margin-top:0}
+.workspace-assets__hint--plain {font-size:14px;line-height:1.5;color:var(--text-muted);word-break:keep-all}
+.workspace-assets__actions .asset-action-btn--secondary {font-size:14px;white-space:nowrap;background:var(--bg-main);color:var(--accent);border-radius:100px;padding:10px 18px}
+.workspace-assets__actions .asset-action-btn--secondary:hover {background:var(--accent);color:var(--text-inverse)}
+.workspace-floating-panel {padding:20px;background:var(--bg-main);border:0;border-radius:16px}
+.workspace-floating-panel__empty {font-size:14px;color:var(--text-muted);line-height:1.65;word-break:keep-all}
+.editor-holder {border:0;padding:14px 24px}
+.editor-holder :deep(.ce-paragraph) {line-height:1.85;font-size:17px}
+.editor-holder :deep(.ce-block__content) {max-width:min(100%, 680px)}
+@container workspace (max-width:1020px) {
+ .workspace-layout {grid-template-columns:minmax(0,1fr);gap:16px}
+ .workspace-floating-sidebar {position:static}
+ .workspace-floating-panel {max-height:none}
 }
-
-@media (max-width: 640px) {
-  .workspace-layout { padding: 0 12px 20px; }
-  .workspace-floating-item__actions { grid-template-columns: 1fr; }
+@container workspace (max-width:680px) {
+ .editor-header {padding:16px 14px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+ .editor-header .title-input {font-size:22px;min-width:0;width:100%}
+ .title-notebook {width:36px}
+ .editor-header .presence-toggle-btn {white-space:nowrap}
+ .editor-actions {justify-content:end}
+ .workspace-assets {padding:14px 16px}
+ .workspace-assets__header {gap:10px}
+ .workspace-assets__hint--plain {display:none}
+ .editor-body {padding:14px}
+ .editor-holder {padding:4px}
+ .workspace-floating-item__actions {grid-template-columns:1fr}
 }
 </style>
 
@@ -2160,10 +2169,10 @@ onBeforeUnmount(async () => {
 
 .version-history-panel {
   position: relative;
-  width: 320px;
-  height: 100%;
-  background: #ffffff;
-  color: #1f2937;
+  width:min(390px,100vw);
+  height:100%;
+  background:var(--bg-main);
+  color:var(--text-main);
   border-left: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
@@ -2412,13 +2421,14 @@ html.dark .version-preview__content { background: #2d2d2d; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: vdiff-slide-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: vdiff-slide-in 0.22s cubic-bezier(.2,.78,.26,1);
 }
 html.dark .vdiff-modal {
   background: #1e1e2e;
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5);
 }
 
+@media (prefers-reduced-motion: reduce) { .vdiff-modal {animation:none} }
 @keyframes vdiff-slide-in {
   from { opacity: 0; transform: translateY(-16px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0)     scale(1); }
@@ -2609,4 +2619,3 @@ html.dark .vdiff-comparison__pane { border-color: #2d2d3d; }
   .vdiff-comparison__pane .version-snapshot { height: auto; overflow: visible; }
 }
 </style>
-

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/useAuthStore'
+import { completeOAuthLogin } from '@/api/user'
 import NotFound from '@/views/NotFound.vue'
 import loadpost from '@/components/workspace/loadpost'
 
@@ -152,14 +153,21 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
   
-  // 1. 초기화: 로컬 스토리지 데이터 복구
+  // 기존 로그인 상태를 복원하기 전에 소셜 로그인 쿠키로 새 세션을 시작한다.
+  if (to.name === 'login' && to.query.oauth === 'success') {
+    try {
+      authStore.login(await completeOAuthLogin())
+      if (authStore.isLogin) return next({ name: 'home', replace: true })
+    } catch {
+      // 인증 응답과 토큰을 URL이나 콘솔에 노출하지 않는다.
+    }
+    return next({ name: 'login', query: { error: 'oauth2' }, replace: true })
+  }
+
   if (!authStore.token) {
     authStore.checkLogin()
   }
 
-  // 2. URL 파라미터에 accessToken이 있는지 확인 (소셜 로그인용)
-  // to.query는 라우터가 분석한 URL 쿼리 파라미터입니다.
-  const hasTokenInUrl = to.query.accessToken || to.query.token
   const isAuthenticated = !!authStore.token
   const adminEmail = String(authStore.user?.email || '').toLowerCase()
   const adminRole = String(authStore.user?.role || '').toUpperCase()
@@ -167,12 +175,8 @@ router.beforeEach(async (to, from, next) => {
     adminRole.includes('ADMIN') ||
     adminEmail === 'administrator@administrator.adm'
 
-  // 3. 네비게이션 가드 로직
-  if (to.meta.requiresAuth) {
-    // 인증이 필요한데 토큰이 없고, URL에도 토큰이 없다면 튕김
-    if (!isAuthenticated && !hasTokenInUrl) {
-      return next({ name: 'login' })
-    }
+  if (to.meta.requiresAuth && !isAuthenticated) {
+    return next({ name: 'login' })
   }
 
   if (to.meta.requiresAdmin && !isAdministrator) {

@@ -207,12 +207,7 @@ const isGroupSelected = (groupId) => normalizedGroupIds.value.includes(Number(gr
 </template>
 
 <style scoped>
-.recipient-selector {
-  border-radius: 1.2rem;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(248, 250, 252, 0.96);
-  padding: 1rem;
-}
+.recipient-selector {min-width:0;word-break:keep-all}
 
 .recipient-selector__header {
   display: flex;
@@ -256,8 +251,8 @@ const isGroupSelected = (groupId) => normalizedGroupIds.value.includes(Number(gr
 
 .recipient-selector__card {
   border-radius: 1rem;
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background:var(--bg-secondary);
+  border:0;
   padding: 0.9rem;
 }
 
@@ -398,4 +393,11 @@ const isGroupSelected = (groupId) => normalizedGroupIds.value.includes(Number(gr
   font-weight: 700;
   color: #334155;
 }
+.recipient-selector__header {flex-wrap:wrap;gap:6px}
+.recipient-selector__description {line-height:1.55}
+.recipient-selector__card {min-width:0}
+.recipient-selector__card-header p,.recipient-selector__title {color:var(--text-main)}
+.recipient-selector__summary {color:var(--text-secondary)}
+.recipient-selector__group-member-chip {background:var(--accent-soft);color:var(--accent)}
+.recipient-selector__item {overflow-wrap:anywhere}
 </style>
