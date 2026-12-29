@@ -1,156 +1,320 @@
 <script setup>
-import IntrodHeader from '@/components/IntrodHeader.vue';
-import { computed } from 'vue';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { computed, onMounted, ref, watch } from 'vue'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/useAuthStore'
+import { useDialog } from '@/composables/useDialog'
+import IntrodHeader from '@/components/IntrodHeader.vue'
+import SidebarMascot from '@/components/mascot/SidebarMascot.vue'
+import pencil from '@/assets/sky/pencil.png'
+import { useIntroMotion } from './intro/useIntroMotion'
 
-// 스토어에서 로그인 상태(토큰 유무) 감지
-const authStore = useAuthStore();
-const isLoggedIn = computed(() => !!authStore.token);
+const auth = useAuthStore()
+const router = useRouter()
+const { confirm } = useDialog()
+const signedIn = computed(() => Boolean(auth.token))
+const destination = computed(() => (signedIn.value ? '/main/home' : '/login'))
+const action = computed(() => (signedIn.value ? '홈으로 가기' : '데모 체험하기'))
+const intro = ref(null)
+const reduced = usePreferredReducedMotion()
+const paused = ref(false)
+watch(
+  reduced,
+  (value) => {
+    paused.value = value === 'reduce'
+  },
+  { immediate: true },
+)
+const motionLabel = computed(() => (paused.value ? '움직임 켜기' : '움직임 멈추기'))
+const uploaded = ref(false)
+const replied = ref(false)
 
+onMounted(() => document.documentElement.classList.remove('dark'))
+useIntroMotion(intro, paused)
 
+async function logout() {
+  if (
+    await confirm({ title: '로그아웃', message: '로그아웃하시겠습니까?', confirmText: '로그아웃' })
+  ) {
+    await auth.logout()
+    await router.push('/login')
+  }
+}
 </script>
 
 <template>
-  <div class="bg-white font-sans">
-    <IntrodHeader></IntrodHeader>
-
-    <section class="pt-20 pb-24 px-6 md:px-12 text-center">
-      <h1 class="text-4xl md:text-6xl font-bold text-slate-900 leading-tight mb-6 tracking-tight">
-        모든 파일을 한곳에,<br class="hidden md:block"> 팀 협업을 하나의 페이지에서.
-      </h1>
-      <p class="text-2g text-slate-550 max-w-2xl mx-auto mb-10 leading-relaxed">
-        강력한 클라우드 드라이브와 실시간 문서 협업 도구의 결합.<br>
-        FileInNOut으로 흩어진 도구들을 하나로 모으고 스마트한 워크플로우를 경험하세요.
-      </p>
-      
-      <div class="flex justify-center gap-4 mb-16">
-        <RouterLink v-if="!isLoggedIn" to="/signup" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold text-lg hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200">
-          지금 시작하기 <i class="fa-solid fa-arrow-right ml-2 text-sm"></i>
-        </RouterLink>
-        <RouterLink v-else to="/main" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold text-lg hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200">
-          대시보드로 가기 <i class="fa-solid fa-arrow-right ml-2 text-sm"></i>
-        </RouterLink>
+  <div ref="intro" class="intro-page" :class="{ paused, travelling: !paused }">
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M6 5.2a1.4 1.4 0 0 1 2.1-1.3l11 6.8a1.5 1.5 0 0 1 0 2.6l-11 6.8A1.4 1.4 0 0 1 6 19Z"
+          />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24">
+          <path stroke-width="4" d="M8 6v12m8-12v12" />
+        </symbol>
+        <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6" /></symbol>
+        <symbol id="up" viewBox="0 0 24 24">
+          <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+        </symbol>
+        <symbol id="sheet" viewBox="0 0 24 24">
+          <path d="M5 3h9l5 5v13H5zM13 3v6h6M9 13h6M9 17h4" />
+        </symbol>
+        <symbol id="pic" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="m4 17 5-5 4 4 3-3 5 5" />
+          <circle cx="15" cy="9" r="1" />
+        </symbol>
+        <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 10 14m11-11-7 18-4-7-7-4z" /></symbol>
+        <symbol id="cursor" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="white"
+            stroke-width="1.4"
+            d="M3 2 10 21 13.5 13 22 10Z"
+          />
+        </symbol>
+        <symbol id="star" viewBox="0 0 40 40">
+          <path
+            fill="currentColor"
+            d="M20 0C23 14 25 17 40 20 25 23 23 26 20 40 17 26 15 23 0 20 15 17 17 14 20 0Z"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <RouterLink class="skip" to="#files">기능 소개로 건너뛰기</RouterLink>
+    <main>
+      <div class="subject" role="img" aria-label="파란 노트를 안은 구름">
+        <SidebarMascot hero blink :active="!paused" />
       </div>
-      
-      <div class="max-w-5xl mx-auto p-2 bg-slate-100 rounded-2xl shadow-xl overflow-hidden">
-        <img src="@/assets/images/Dashboard.png" alt="FileInNOut Dashboard Preview" class="w-full rounded-xl border border-slate-200/50">
-      </div>
-    </section>
-
-    <section class="py-24 bg-slate-50 px-6 md:px-12">
-      <div class="max-w-6xl mx-auto">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl font-bold text-slate-900 mb-4">하나의 공간에서 완성되는 작업 흐름</h2>
-          <p class="text-slate-500">개인의 파일 관리부터 팀 프로젝트 문서 작성까지 완벽하게 지원합니다.</p>
-        </div>
-        <div class="grid md:grid-cols-3 gap-8">
-          <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all group">
-            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-              <i class="fa-solid fa-hard-drive"></i>
-            </div>
-            <h3 class="text-xl font-bold text-slate-800 mb-3">강력한 드라이브</h3>
-            <p class="text-slate-500 leading-relaxed">모든 파일을 안전하게 저장하고, 직관적인 폴더 구조와 강력한 검색으로 빠르게 찾아보세요.</p>
+      <div class="sky" id="top">
+        <svg class="banks" viewBox="0 0 1440 510" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="far" x2="0" y2="1">
+              <stop stop-color="#fafdff" stop-opacity=".65" />
+              <stop offset="1" stop-color="#fff" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="near" x2="0" y2="1">
+              <stop stop-color="white" stop-opacity=".97" />
+              <stop offset="1" stop-color="#f9fcff" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#far)"
+            d="M-20 104Q109 96 156 196Q256 159 307 258Q414 227 470 330L572 507H-20ZM1460 51Q1315 46 1283 159Q1143 130 1107 286Q1000 269 941 412L799 510H1460Z"
+          />
+          <path
+            fill="url(#near)"
+            d="M-20 220Q130 218 212 333Q365 288 423 390Q560 366 614 515H-20ZM1460 223Q1330 213 1256 317Q1092 256 1021 390Q885 361 813 515H1460Z"
+          />
+        </svg>
+        <IntrodHeader>
+          <RouterLink class="demo" :to="destination"
+            >{{ action }}<svg class="line" aria-hidden="true"><use href="#arrow" /></svg
+          ></RouterLink>
+        </IntrodHeader>
+        <section class="hero" aria-labelledby="headline">
+          <div class="lead">
+            <h1 id="headline">파일부터 대화까지, <span>한곳에</span></h1>
+            <p>
+              파일을 공유하고 문서를 함께 쓰면서<br class="mobile" />
+              팀원들과 바로 대화하세요.
+            </p>
           </div>
-          <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all group">
-            <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-              <i class="fa-solid fa-file-pen"></i>
-            </div>
-            <h3 class="text-xl font-bold text-slate-800 mb-3">실시간 협업 페이지</h3>
-            <p class="text-slate-500 leading-relaxed">팀원들과 동시에 문서를 편집하고 의견을 나누세요. 블록 기반 에디터로 자유롭게 문서를 구성합니다.</p>
+          <div class="scene">
+            <svg class="route" viewBox="0 0 1000 410" aria-hidden="true" preserveAspectRatio="none">
+              <path
+                d="M75 118C-4 154 57 240 195 254S332 230 395 213M599 200C756 215 932 181 934 264Q936 292 886 312"
+              />
+            </svg>
+            <svg class="glint g1" aria-hidden="true"><use href="#star" /></svg>
+            <svg class="glint g2" aria-hidden="true"><use href="#star" /></svg>
+            <svg class="glint g3" aria-hidden="true"><use href="#star" /></svg>
+            <svg class="glint g4" aria-hidden="true"><use href="#star" /></svg>
+            <div class="origin" aria-hidden="true"></div>
+            <RouterLink class="sat sat0" to="#files" aria-label="파일 관리 보기">
+              <span class="piece" aria-hidden="true">
+                <img alt="" src="@/assets/sky/folderBack.png" />
+                <span class="slip"></span><span class="slip"></span><span class="slip"></span>
+                <img alt="" class="flap" src="@/assets/sky/pocket.png" />
+              </span>
+            </RouterLink>
+            <RouterLink class="sat sat1" to="#docs" aria-label="공동 편집 보기">
+              <span class="piece" aria-hidden="true">
+                <img alt="" src="@/assets/sky/paper.png" />
+                <svg viewBox="0 0 440 440" class="writing">
+                  <g
+                    class="ink"
+                    fill="none"
+                    stroke="#7046cf"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                    stroke-width="10"
+                  >
+                    <path d="M122 271 Q147 262 173 271" />
+                    <path d="M150 270 Q141 292 131 321" />
+                    <path d="M123 295 Q142 292 159 296" />
+                    <path d="M180 281 l1 -1" />
+                    <path
+                      d="M174 298 Q153 341 186 320 C205 308 236 267 214 272 C200 275 186 328 201 331 Q212 336 225 321 C236 305 255 306 248 319 Q242 328 222 325 Q218 349 265 327"
+                    />
+                  </g>
+                  <image class="pen" :href="pencil" width="440" height="440" />
+                </svg>
+              </span>
+            </RouterLink>
+            <RouterLink class="sat sat2" to="#talk" aria-label="팀 채팅 보기">
+              <span class="piece" aria-hidden="true">
+                <img alt="" src="@/assets/sky/chat.png" />
+                <span class="unread">1</span>
+              </span>
+            </RouterLink>
+            <RouterLink class="sat sat3" to="#docs" aria-label="공동 편집의 준비 목록 보기">
+              <span class="piece" aria-hidden="true">
+                <img alt="" src="@/assets/sky/disc.png" />
+                <svg viewBox="0 0 440 440">
+                  <path
+                    class="checkmark"
+                    d="M158 230 L202 258 L258 174"
+                    fill="none"
+                    stroke="#fff"
+                    stroke-width="32"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    pathLength="1"
+                  />
+                </svg>
+              </span>
+            </RouterLink>
           </div>
-          <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all group">
-            <div class="w-14 h-14 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-              <i class="fa-solid fa-users-gear"></i>
-            </div>
-            <h3 class="text-xl font-bold text-slate-800 mb-3">통합 워크스페이스</h3>
-            <p class="text-slate-500 leading-relaxed">프로젝트별로 공간을 나누고 팀원을 초대하여 권한을 관리하세요. 모든 자료가 한곳에 모입니다.</p>
+          <RouterLink to="#files" class="down"
+            >기능 둘러보기<svg class="line" aria-hidden="true"><use href="#arrow" /></svg
+          ></RouterLink>
+          <button
+            id="motion"
+            type="button"
+            :aria-label="motionLabel"
+            :title="motionLabel"
+            @click="paused = !paused"
+          >
+            <svg class="line" aria-hidden="true"><use :href="paused ? '#play' : '#pause'" /></svg>
+          </button>
+        </section>
+      </div>
+      <div class="story">
+        <div class="rail" aria-hidden="true"><div></div></div>
+        <section class="chapter" id="files" aria-labelledby="storage">
+          <div class="copy">
+            <h2 id="storage">자료를 모아<br />팀에 공유하세요</h2>
+            <p>
+              워크숍 장소 사진과 견적서를 드라이브에 올려두세요. 폴더별로 정리하고, 필요한 파일을
+              검색해서 팀원과 공유할 수 있어요.
+            </p>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-24 px-6 md:px-12 max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-12 md:gap-20">
-      <div class="md:w-1/2 order-2 md:order-1">
-        <div class="p-2 bg-slate-100 rounded-2xl shadow-lg overflow-hidden transform hover:-translate-y-1 transition-transform duration-300">
-          <img src="@/assets/images/Drive.png" alt="FileInNOut Drive Interface" class="w-full rounded-xl border border-slate-200/50">
-        </div>
-      </div>
-      <div class="md:w-1/2 order-1 md:order-2 space-y-6">
-        <span class="text-blue-600 font-bold text-sm uppercase tracking-wider">스마트 드라이브</span>
-        <h2 class="text-3xl md:text-4xl font-bold text-slate-900 leading-tight">흩어진 파일을<br>한눈에 관리하세요</h2>
-        <p class="text-lg text-slate-500 leading-relaxed">
-          직관적인 인터페이스로 개인 파일부터 팀 공유 문서까지 손쉽게 관리할 수 있습니다. 즐겨찾기, 최근 문서함, 강력한 검색 기능으로 필요한 자료에 즉시 접근하세요.
-        </p>
-        <ul class="space-y-3 text-slate-600 font-medium">
-          <li class="flex items-center gap-3"><i class="fa-solid fa-check text-blue-500"></i> 직관적인 폴더 및 파일 관리</li>
-          <li class="flex items-center gap-3"><i class="fa-solid fa-check text-blue-500"></i> 팀원 간 간편한 문서 공유 및 권한 설정</li>
-          <li class="flex items-center gap-3"><i class="fa-solid fa-check text-blue-500"></i> 모든 파일 형식 지원 및 미리보기</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="py-24 px-6 md:px-12 bg-slate-50">
-      <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-12 md:gap-20">
-        <div class="md:w-1/2 space-y-6">
-          <span class="text-indigo-600 font-bold text-sm uppercase tracking-wider">실시간 협업 페이지</span>
-          <h2 class="text-3xl md:text-4xl font-bold text-slate-900 leading-tight">아이디어 공유와 문서 작성을<br>위한 살아있는 공간</h2>
-          <p class="text-lg text-slate-500 leading-relaxed">
-            팀원들과 동시에 접속하여 문서를 작성하고 댓글로 피드백을 주고받으세요. 텍스트, 이미지, 할 일 목록 등 다양한 블록을 레고처럼 조합하여 자유롭게 페이지를 구성할 수 있습니다.
-          </p>
-          <ul class="space-y-3 text-slate-600 font-medium">
-            <li class="flex items-center gap-3"><i class="fa-solid fa-check text-indigo-500"></i> 다자간 실시간 동시 편집 지원</li>
-            <li class="flex items-center gap-3"><i class="fa-solid fa-check text-indigo-500"></i> 직관적인 블록 기반 문서 에디터</li>
-            <li class="flex items-center gap-3"><i class="fa-solid fa-check text-indigo-500"></i> 드라이브 파일과 문서의 완벽한 연결</li>
-          </ul>
-        </div>
-        <div class="md:w-1/2">
-          <div class="p-2 bg-white rounded-2xl shadow-lg overflow-hidden transform hover:-translate-y-1 transition-transform duration-300 border border-slate-100">
-            <img src="@/assets/images/Editor.png" alt="FileInNOut Collaboration Editor" class="w-full rounded-xl border border-slate-50">
+          <div class="sample drive" role="group" aria-label="워크숍 준비 예시 1, 파일 업로드 체험">
+            <img alt="" src="@/assets/sky/folder.png" />
+            <h3>봄 워크숍</h3>
+            <div class="file">
+              <svg class="line" aria-hidden="true"><use href="#sheet" /></svg>장소 견적서.pdf<small
+                >2.4 MB</small
+              >
             </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-32 px-6 md:px-12 text-center bg-slate-900 relative overflow-hidden">
-        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:20px_20px]"></div>
-        <div class="relative z-10 max-w-3xl mx-auto">
-          <h2 class="text-3xl md:text-5xl font-bold text-white mb-6 leading-tight tracking-tight">더 이상 여러 도구를<br>오갈 필요가 없습니다.</h2>
-          <p class="text-lg text-slate-300 mb-10 leading-relaxed">
-              FileInNOut 하나로 파일 관리와 팀 협업을 통합하고,<br class="hidden md:block"> 가장 생산적인 업무 환경을 경험해보세요.
-          </p>
-
-          <RouterLink v-if="!isLoggedIn" to="/signup" class="bg-blue-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-400 transition-all shadow-lg shadow-blue-500/20 active:scale-95">
-              지금 무료로 시작하기
-          </RouterLink>
-          <RouterLink v-else to="/main" class="bg-indigo-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-indigo-400 transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
-              워크스페이스로 이동하기
-          </RouterLink>
-        </div>
-    </section>
-
-    <footer class="py-12 px-6 md:px-12 border-t border-slate-100 text-center md:text-left">
-        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
-        <div class="flex items-center gap-3">
-        <div class="w-9 h-9 bg-blue-600 rounded-lg shadow-lg shadow-blue-200 flex items-center justify-center">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-              d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-          </svg>
-        </div>
-        <p class="font-bold">FileInNOut</p>
-      </div>
-            <div class="flex gap-6 text-sm text-slate-500 font-medium">
-                <a href="#" class="hover:text-blue-600 transition-colors">개인정보처리방침</a>
-                <a href="#" class="hover:text-blue-600 transition-colors">이용약관</a>
-                <a href="#" class="hover:text-blue-600 transition-colors">문의하기</a>
+            <div class="file" id="photo" v-show="uploaded">
+              <svg class="line" aria-hidden="true"><use href="#pic" /></svg>잔디마당.jpg<small
+                >1.8 MB</small
+              >
             </div>
-            <p class="text-xs text-slate-400">© 2024 FileInNOut Inc. All rights reserved.</p>
-        </div>
+            <button
+              type="button"
+              class="example"
+              id="upload"
+              :aria-pressed="uploaded"
+              @click="uploaded = !uploaded"
+            >
+              <svg class="line" aria-hidden="true"><use :href="uploaded ? '#tick' : '#up'" /></svg
+              ><span>{{ uploaded ? '사진 올리기 취소' : '예시 사진 올려보기' }}</span>
+            </button>
+          </div>
+          <div class="node" aria-hidden="true"></div>
+        </section>
+        <section class="chapter" id="docs" aria-labelledby="writing">
+          <div class="copy">
+            <h2 id="writing">같은 문서를<br />동시에 편집하세요</h2>
+            <p>
+              한 사람이 일정을 쓰는 동안 다른 사람은 준비물을 정리해요. 수정한 내용은 실시간으로
+              보이고, 이전 버전과 비교하거나 되돌릴 수 있어요.
+            </p>
+          </div>
+          <div class="sample editor" role="group" aria-label="워크숍 준비 예시 2, 할 일 체크 체험">
+            <img alt="" src="@/assets/sky/write.png" />
+            <h3>워크숍 준비 목록</h3>
+            <label><input type="checkbox" checked /><span>장소 예약하기</span></label>
+            <label><input type="checkbox" /><span>점심 메뉴 정하기</span></label>
+            <label><input type="checkbox" /><span>돗자리 챙기기</span></label>
+            <div class="coauthor" aria-hidden="true">
+              <svg><use href="#cursor" /></svg>민지
+            </div>
+          </div>
+          <div class="node" aria-hidden="true"></div>
+        </section>
+        <section class="chapter" id="talk" aria-labelledby="chat">
+          <div class="copy">
+            <h2 id="chat">의견은 바로<br />팀 채팅에서 나누세요</h2>
+            <p>
+              워크숍 준비방에서 변경된 일정을 알려주세요. 팀원들과 대화하고, 새 소식은 실시간
+              알림으로 확인할 수 있어요.
+            </p>
+          </div>
+          <div class="sample chat" role="group" aria-label="워크숍 준비 예시 3, 채팅 답장 체험">
+            <img alt="" src="@/assets/sky/chat.png" />
+            <h3>워크숍 준비방</h3>
+            <span class="person">민지</span>
+            <div class="msg">출발 시간이 10시로 바뀌었어요!</div>
+            <div class="reply" id="reply" v-show="replied">일정표에 반영했어요!</div>
+            <button
+              type="button"
+              class="example"
+              id="send-example"
+              :aria-pressed="replied"
+              @click="replied = !replied"
+            >
+              <svg class="line" aria-hidden="true"><use :href="replied ? '#tick' : '#send'" /></svg
+              ><span>{{ replied ? '답장 취소' : '예시 답장 보내보기' }}</span>
+            </button>
+          </div>
+          <div class="node" aria-hidden="true"></div>
+        </section>
+      </div>
+      <section class="outro" aria-labelledby="next">
+        <img width="175" height="105" alt="" src="@/assets/sky/brand.png" />
+        <h2 id="next">직접 써보세요</h2>
+        <p v-if="signedIn">홈에서 파일을 올리고 팀원들과 함께 문서를 편집해 보세요.</p>
+        <p v-else>로그인 화면에서 데모 계정을 고르면 가입 없이 체험할 수 있어요.</p>
+        <RouterLink class="demo" :to="destination"
+          >{{ action }}<svg class="line" aria-hidden="true"><use href="#arrow" /></svg
+        ></RouterLink>
+      </section>
+    </main>
+    <footer>
+      <RouterLink class="brand" to="#top"
+        ><img src="@/assets/sky/brand.png" alt="" />FileInNOut</RouterLink
+      >
+      <div class="links">
+        <RouterLink to="/payment">요금제</RouterLink>
+        <button v-if="signedIn" type="button" @click="logout">로그아웃</button>
+        <template v-else>
+          <RouterLink to="/login">로그인</RouterLink>
+          <RouterLink to="/signup">회원가입</RouterLink>
+        </template>
+      </div>
+      <RouterLink class="top" to="#top"
+        >맨 위로<svg class="line" aria-hidden="true"><use href="#arrow" /></svg
+      ></RouterLink>
     </footer>
   </div>
 </template>
-
-<style>
-/* Font Awesome CDN을 불러와야 아이콘이 정상적으로 보입니다. */
-@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css");
-</style>
+<style scoped src="./intro/intro.css"></style>

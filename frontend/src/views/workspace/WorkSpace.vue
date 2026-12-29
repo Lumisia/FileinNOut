@@ -988,7 +988,7 @@ onBeforeUnmount(async () => {
         <input aria-label="문서 제목" :value="title" placeholder="제목 없음" class="title-input" @input="handleTitleInput" />
 
         <div class="user-presence-wrapper">
-          <button ref="presenceBtnRef" class="presence-toggle-btn" @click.stop="togglePresence">
+          <button ref="presenceBtnRef" class="presence-toggle-btn" :aria-expanded="showUserList" @click.stop="togglePresence">
             <span class="user-count-badge">{{ activeUsers.length }}</span>
             참여자
           </button>
@@ -1539,19 +1539,23 @@ onBeforeUnmount(async () => {
 }
 
 .user-list-popover {
-  /* body 로 Teleport → top/left 는 인라인 style(popoverStyle)로 주입, position:absolute */
-  width: 280px;
+  /* Teleport places the list and its permissions menu outside .workspace-layout. */
+  --editor-bg: var(--bg-elevated);
+  --editor-border: var(--border-color);
+  --editor-text: var(--text-main);
+  width: min(280px, calc(100vw - 16px));
   background: var(--editor-bg);
+  color: var(--editor-text);
   border: 1px solid var(--editor-border);
   border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-  z-index: 100000;       /* 모든 워크스페이스 콘텐츠 위 */
+  box-shadow: var(--shadow-lg);
+  z-index: 100000;
   padding: 16px;
 }
 
 .popover-title {
   font-size: 12px;
-  color: #888;
+  color: var(--text-secondary);
   margin-bottom: 12px;
   font-weight: 600;
 }
@@ -1588,7 +1592,7 @@ onBeforeUnmount(async () => {
 }
 
 .user-name { font-size: 14px; font-weight: 500; }
-.me-tag    { font-size: 11px; color: #888; }
+.me-tag    { font-size: 11px; color: var(--text-muted); }
 
 /* ✅ 역할 배지 */
 .role-badge {
@@ -1599,9 +1603,10 @@ onBeforeUnmount(async () => {
   margin-left: auto;
   white-space: nowrap;
 }
-.role-badge--admin { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
-.role-badge--write { background: rgba(22, 163, 74, 0.12);  color: #16a34a; }
-.role-badge--read  { background: rgba(100, 116, 139, 0.12); color: #64748b; }
+.role-badge--admin { background: var(--accent-soft); color: var(--accent); }
+.role-badge--write { background: #16a34a1f; color: #126939; }
+:where(.dark) .role-badge--write { color: #89efb7; }
+.role-badge--read { background: var(--bg-input); color: var(--text-secondary); }
 
 /* ✅ 드롭다운 */
 .permission-dropdown-wrapper {
@@ -1611,7 +1616,7 @@ onBeforeUnmount(async () => {
 
 .permission-dropdown-trigger {
   font-size: 11px;
-  color: #2563eb;
+  color: var(--accent);
   background: none;
   border: none;
   cursor: pointer;
@@ -1658,7 +1663,7 @@ onBeforeUnmount(async () => {
   margin: 4px 0;
 }
 
-.dropdown-item--danger       { color: #dc2626; }
+.dropdown-item--danger       { color: var(--danger); }
 .dropdown-item--danger:hover { background: rgba(220, 38, 38, 0.07); }
 
 /* ─── 나머지 기존 스타일 유지 ────────────────────────────────────────────── */

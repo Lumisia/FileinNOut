@@ -8,6 +8,7 @@ const vertexSource = `
   attribute vec4 position;
   attribute vec4 color;
   uniform vec4 gaze;
+  uniform float eyeHeight;
   varying lowp vec4 tint;
   mat2 rotate(float angle) {
     float s = sin(angle), c = cos(angle);
@@ -17,6 +18,8 @@ const vertexSource = `
     vec3 bounds = vec3(2.125, 1.275, 1.275);
     vec3 p = position.xyz * bounds;
     if (position.w > 0.0) {
+      // Both eyes are centred at y = 0.085 in model space.
+      p.y = 0.085 + (p.y - 0.085) * eyeHeight;
       p.xy += gaze.zw * vec2(0.15, -0.10);
       p.z += gaze.w * 0.055 - gaze.z * position.x * 0.22;
     }
@@ -64,6 +67,8 @@ export function createCloudRenderer(gl, data, hero = false) {
   }
   gl.useProgram(program)
   const gaze = gl.getUniformLocation(program, 'gaze')
+  const eyeHeight = gl.getUniformLocation(program, 'eyeHeight')
+  gl.uniform1f(eyeHeight, 1)
   function upload(target, bytes) {
     const buffer = gl.createBuffer()
     gl.bindBuffer(target, buffer)
@@ -85,6 +90,9 @@ export function createCloudRenderer(gl, data, hero = false) {
   gl.enable(gl.BLEND)
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   return {
+    setEyeHeight(height) {
+      gl.uniform1f(eyeHeight, height)
+    },
     draw(x, y, eyeX, eyeY) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.uniform4f(gaze, x, y, eyeX, eyeY)

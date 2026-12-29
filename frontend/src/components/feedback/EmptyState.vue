@@ -5,13 +5,14 @@
  */
 defineProps({
   icon: { type: String, default: 'fa-regular fa-folder-open' },
+  flat: Boolean,
   title: { type: String, default: '' },
   description: { type: String, default: '' },
 })
 </script>
 
 <template>
-  <div class="empty-state" :class="{ 'first-upload':icon.includes('cloud-arrow-up') }" role="status">
+  <div class="empty-state" :class="{ 'first-upload': icon.includes('cloud-arrow-up'), flat }" role="status">
     <div v-if="icon.includes('cloud-arrow-up')" class="empty-art" aria-hidden="true">
       <img src="@/assets/sky/folder.png" alt=""/>
     </div>
@@ -39,7 +40,7 @@ defineProps({
   word-break:keep-all;
 }
 
-.empty-state:not(.first-upload) {
+.empty-state:not(.first-upload, .flat) {
   border-radius:16px;
   background: color-mix(in srgb, var(--bg-elevated, var(--bg-main)) 70%, transparent);
 }

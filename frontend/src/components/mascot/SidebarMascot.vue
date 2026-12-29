@@ -5,7 +5,7 @@ import heroImage from '@/assets/sky/hero-cloud.webp'
 import cloudImage from '@/assets/images/sidebar-cloud.webp'
 import { createCloudRenderer, loadCloud } from './cloudRenderer'
 
-const props = defineProps({ active: Boolean, hero: Boolean })
+const props = defineProps({ active: Boolean, hero: Boolean, blink: Boolean })
 const logo = ref(null)
 const canvas = ref(null)
 const eyes = ref(null)
@@ -16,7 +16,7 @@ const enabled = computed(
   () => props.active && visibility.value === 'visible' && motion.value !== 'reduce',
 )
 
-let renderer, request, frame, lastTime, touchTimer
+let renderer, request, frame, lastTime, touchTimer, blinkTimer, blinkFrame
 let targetX = 0,
   targetY = 0
 let x = 0,
@@ -27,6 +27,28 @@ let x = 0,
 function draw() {
   if (renderer) renderer.draw(x, y, eyeX, eyeY)
   else if (eyes.value) eyes.value.style.translate = `${eyeX * 55}% ${eyeY * 70}%`
+}
+
+// Only the introduction blinks. Do not keep rendering frames while the eyes are still.
+function scheduleBlink() {
+  if (!props.blink) return
+  clearTimeout(blinkTimer)
+  blinkTimer = setTimeout(() => {
+    const start = performance.now()
+    function blink(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 205))
+      const openness = 1 - Math.sin(Math.PI * t) * 0.92
+      if (renderer) {
+        renderer.setEyeHeight(openness)
+        draw()
+      } else if (eyes.value) {
+        eyes.value.style.scale = '1 ' + openness
+      }
+      if (t < 1) blinkFrame = requestAnimationFrame(blink)
+      else scheduleBlink()
+    }
+    blinkFrame = requestAnimationFrame(blink)
+  }, 3800 + Math.random() * 2600)
 }
 
 async function start3D() {
@@ -103,6 +125,12 @@ function reset() {
 function stop() {
   clearTimeout(touchTimer)
   cancelAnimationFrame(frame)
+  clearTimeout(blinkTimer)
+  cancelAnimationFrame(blinkFrame)
+  if (props.blink) {
+    renderer?.setEyeHeight(1)
+    if (eyes.value) eyes.value.style.scale = ''
+  }
   frame = lastTime = null
   targetX = targetY = x = y = eyeX = eyeY = 0
 }
@@ -118,8 +146,10 @@ useEventListener(document.documentElement, 'pointerleave', (event) => {
 watch(
   [enabled, canvas],
   ([active, el]) => {
-    if (active && el) start3D()
-    else {
+    if (active && el) {
+      start3D()
+      scheduleBlink()
+    } else {
       stop()
       draw()
     }
@@ -162,17 +192,17 @@ onBeforeUnmount(() => {
 }
 .eyes {
   position: absolute;
-  inset: 0 0 0.125rem;
+  inset: 0 0 6%;
   margin: auto;
-  width: 0.5rem;
-  height: 0.25rem;
+  width: 13.33%;
+  height: 11.11%;
   display: flex;
   justify-content: space-between;
 }
 .eyes::before,
 .eyes::after {
   content: '';
-  width: 0.1875rem;
+  width: 37.5%;
   border-radius: 50%;
   background: linear-gradient(130deg, #55555b, #23232e);
 }
