@@ -66,10 +66,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="max-w-6xl">
+  <div class="storage-view max-w-6xl">
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h2 class="text-xl font-bold text-gray-800">저장용량</h2>
+        <h1 class="text-[34px] font-bold">저장용량</h1>
         <p class="mt-2 text-sm text-gray-500">
           현재 클라우드에 저장된 전체 파일 기준 통계를 보여줍니다.
         </p>
@@ -122,10 +122,10 @@ onMounted(() => {
       </div>
 
     <template v-if="summary">
-      <div class="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+      <div class="storage-overview">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">현재 플랜</p>
+            <img src="@/assets/sky/folder.png" width="72" alt="" /><span class="sr-only">현재 플랜</span>
             <h3 class="mt-2 text-3xl font-black text-gray-900">
               {{ summary.planLabel }}
             </h3>
@@ -144,12 +144,12 @@ onMounted(() => {
 
         <div class="mt-8 overflow-hidden rounded-full bg-slate-100">
           <div
-            class="h-4 rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-indigo-500 transition-all duration-300"
+            class="h-4 rounded-full bg-[var(--accent)] transition-all duration-300"
             :style="{ width: usageWidth }"
           ></div>
         </div>
 
-        <div class="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="usage-list">
           <div class="rounded-2xl bg-slate-50 px-5 py-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">활성 파일 사용량</p>
             <p class="mt-2 text-2xl font-bold text-gray-900">{{ formatBytes(summary.activeUsedBytes) }}</p>
@@ -379,5 +379,22 @@ onMounted(() => {
     align-items: stretch;
     flex-direction: column;
   }
+}
+.storage-view {margin:auto;word-break:keep-all}
+.storage-overview {background:var(--bg-main);padding:26px 32px;border-radius:16px}
+.storage-view :is(.text-gray-400,.text-gray-500) {color:var(--text-muted);letter-spacing:0}
+.storage-view .text-gray-900 {color:var(--text-main);letter-spacing:-.025em}
+.storage-view section {border:0;box-shadow:none;border-radius:16px}
+.storage-overview .usage-list {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin-top:28px}
+.usage-list>div {padding:0;background:transparent}
+.storage-overview .usage-list p {font-weight:620}
+.storage-overview .usage-list p:first-child {font-size:14px}
+.storage-view table {font-size:14px;white-space:nowrap}
+@container workspace (max-width:840px) {
+ .storage-overview {padding:20px}
+ .storage-overview .usage-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .storage-overview .text-3xl,.storage-overview .text-4xl,.storage-overview .text-2xl {font-size:20px;line-height:1.35}
+ .storage-view section {padding:18px;min-width:0}
+ .storage-view h1 {font-size:30px}
 }
 </style>

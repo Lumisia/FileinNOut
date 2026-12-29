@@ -127,11 +127,11 @@ const emptyState = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
   background: color-mix(in srgb, var(--bg-main) 88%, var(--bg-input) 12%);
   padding: 0.55rem 0.9rem;
-  font-size: 0.82rem;
+  font-size:14px;
   font-weight: 700;
   color: var(--text-secondary);
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
@@ -163,4 +163,8 @@ const emptyState = computed(() => {
 .share-filter-button.is-active .share-filter-count {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+.share-filter-group {max-width:100%}
+.share-filter-button.is-active {background:var(--accent);border-color:var(--accent);color:var(--text-inverse)}
+.share-filter-button.is-active .share-filter-count {background:var(--bg-main);color:var(--accent)}
+@media(max-width:480px){.share-filter-button {font-size:13px;padding:9px 10px;gap:5px}}
 </style>
