@@ -1,0 +1,491 @@
+.account-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(480px, 1fr);
+  min-height: 100svh;
+  background: var(--bg-main);
+  letter-spacing: -0.018em;
+  word-break: keep-all;
+  color: var(--text-main);
+  --control: var(--border-strong);
+}
+.account-sky {
+  position: sticky;
+  height: 100svh;
+  top: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #102e56;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(178deg, #d7eeff, #b6deff 44%, #b9dfff 61%, #e9f6ff 91%, #f9fcff);
+}
+.account-sky .banks {
+  position: absolute;
+  bottom: 0;
+  width: 140%;
+  left: -20%;
+  height: 39%;
+  z-index: -1;
+  filter: blur(1.8px);
+}
+.sky-brand {
+  position: absolute;
+  top: clamp(20px, 4svh, 42px);
+  left: 7%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 830;
+  font-size: 26px;
+  letter-spacing: -0.037em;
+  z-index: 1;
+}
+.sky-brand img {
+  width: 64px;
+  filter: drop-shadow(0 3px 5px #18458b35);
+}
+.account-art {
+  display: grid;
+  justify-items: center;
+  width: min(94%, 88svh, 850px);
+  margin-top: 3svh;
+}
+.account-art p {
+  font-size: clamp(36px, min(4.1vw, 6.8svh), 72px);
+  line-height: 1.17;
+  font-weight: 820;
+  letter-spacing: -0.04em;
+  text-align: center;
+  margin-bottom: clamp(12px, 4svh, 48px);
+}
+.sky-orbit {
+  width: 100%;
+  aspect-ratio: 580/300;
+  position: relative;
+}
+.sky-orbit > svg {
+  width: 100%;
+  height: 100%;
+}
+.sky-orbit > img {
+  position: absolute;
+  filter: drop-shadow(0 10px 9px #2877bf28);
+}
+.sky-folder {
+  width: 18%;
+  left: 1%;
+  top: 2%;
+}
+.sky-write {
+  width: 13.5%;
+  left: 11%;
+  bottom: 8%;
+}
+.sky-chat {
+  width: 16%;
+  right: 2%;
+  top: 10%;
+}
+.sky-done {
+  width: 10%;
+  right: 7%;
+  bottom: 9%;
+}
+.account-work {
+  display: grid;
+  align-items: center;
+  padding: 46px 36px;
+  min-width: 0;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-column {
+  width: min(100%, 408px);
+}
+.account-title {
+  font-size: clamp(34px, 3.1vw, 44px);
+  font-weight: 770;
+  line-height: 1.24;
+  letter-spacing: -0.038em;
+}
+.account-switch,
+.account-success p {
+  color: var(--text-muted);
+  margin: 10px 0 32px;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.account-switch a {
+  margin-left: 6px;
+  color: var(--accent);
+  font-weight: 680;
+}
+.account-page :is(button, a, summary):not(:disabled) {
+  cursor: pointer;
+}
+.account-page a:not(.account-submit):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.account-page button:disabled {
+  cursor: not-allowed;
+}
+.account-fields {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.account-field {
+  display: grid;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.account-input {
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--control);
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.account-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.account-input.invalid {
+  border-color: var(--danger);
+}
+.account-input input,
+.dark .account-input input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 16px;
+  height: 50px;
+  font-size: 16px;
+  font-weight: 450;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: var(--text-main);
+}
+.account-input input::placeholder {
+  color: var(--text-muted);
+}
+.account-input button {
+  align-self: stretch;
+  flex: none;
+  width: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  border-radius: 12px;
+}
+.account-input button:hover,
+.account-guides summary:hover,
+.account-help:hover {
+  color: var(--accent);
+}
+.account-help {
+  justify-self: end;
+  margin-top: -9px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 560;
+}
+.account-field p {
+  font-weight: 450;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.account-page .account-error {
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--danger);
+}
+.account-submit {
+  background: var(--accent);
+  color: var(--text-inverse);
+  border-radius: 100px;
+  font-size: 17px;
+  font-weight: 670;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  min-height: 53px;
+  width: 100%;
+}
+.account-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.account-submit:disabled {
+  opacity: 0.7;
+}
+.account-page button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.account-or {
+  display: flex;
+  gap: 15px;
+  color: var(--text-muted);
+  font-weight: 510;
+  font-size: 14px;
+  margin: 24px 0 16px;
+  align-items: center;
+}
+.account-or::before,
+.account-or::after {
+  content: '';
+  height: 1px;
+  background: var(--border-color);
+  flex: 1;
+}
+.social-logins,
+.demo-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+.provider,
+.demo-choices button {
+  border-radius: 13px;
+  min-height: 49px;
+  font-size: 15px;
+  font-weight: 625;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border-color);
+}
+.provider:hover:not(:disabled),
+.demo-choices button:hover,
+.demo-choices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.provider:disabled {
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  gap: 4px;
+}
+.provider:disabled span {
+  font-size: 12px;
+  font-weight: 500;
+}
+.demo-options {
+  margin-top: 36px;
+}
+.demo-options h2 {
+  font-size: 20px;
+  font-weight: 740;
+  letter-spacing: -0.03em;
+}
+.demo-options p {
+  color: var(--text-muted);
+  margin: 4px 0 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.demo-choices button {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.demo-choices button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+.account-guides {
+  margin: 0 0 32px;
+  border-top: 1px solid var(--border-color);
+}
+.account-guides details {
+  border-bottom: 1px solid var(--border-color);
+}
+.account-guides summary {
+  list-style: none;
+  font-size: 17px;
+  font-weight: 650;
+  padding: 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-guides summary::-webkit-details-marker {
+  display: none;
+}
+.account-guides details[open] svg {
+  transform: rotate(180deg);
+}
+.account-guides p {
+  color: var(--text-secondary);
+  line-height: 1.7;
+  padding: 0 24px 20px 0;
+}
+.account-success img {
+  margin-bottom: 22px;
+}
+.account-success strong {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 740px) and (min-width: 861px) {
+  .account-work {
+    padding-block: 24px;
+  }
+  .account-switch {
+    margin-bottom: 20px;
+  }
+  .account-fields {
+    gap: 15px;
+  }
+  .demo-options {
+    margin-top: 22px;
+  }
+  .account-or {
+    margin: 15px 0;
+  }
+}
+@media (max-width: 860px) {
+  .account-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .account-sky {
+    position: relative;
+    height: clamp(100px, 18svh, 155px);
+    flex: none;
+  }
+  .sky-brand {
+    top: 50%;
+    transform: translateY(-50%);
+    left: max(6%, calc(50% - 206px));
+    font-size: 22px;
+    gap: 6px;
+  }
+  .sky-brand img {
+    display: none;
+  }
+  .account-art {
+    margin: 0;
+    position: absolute;
+    width: min(55%, 260px);
+    right: max(0px, calc(50% - 244px));
+  }
+  .account-art p {
+    display: none;
+  }
+  .account-sky .banks {
+    height: 27%;
+  }
+  .account-work {
+    padding: 26px max(20px, 5%) 36px;
+    width: 100%;
+  }
+  .account-title {
+    font-size: 32px;
+  }
+  .account-switch {
+    font-size: 15px;
+    margin: 6px 0 20px;
+  }
+  .account-fields {
+    gap: 15px;
+  }
+  .account-or {
+    margin: 16px 0 12px;
+  }
+  .demo-options {
+    margin-top: 24px;
+  }
+  .social-logins,
+  .demo-choices {
+    gap: 6px;
+  }
+  .provider,
+  .demo-choices button {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .provider:disabled {
+    flex-direction: column;
+    gap: 0;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .provider:disabled svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .sky-brand {
+    font-size: 19px;
+  }
+  .account-work {
+    padding: 20px 16px;
+  }
+  .account-switch {
+    font-size: 14px;
+  }
+  .provider,
+  .demo-choices button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 860px) and (max-height: 760px) {
+  .account-sky {
+    height: 86px;
+  }
+  .account-art {
+    width: min(44%, 184px);
+    right: 7%;
+  }
+  .account-work {
+    padding-block: 16px 22px;
+  }
+  .account-title {
+    font-size: 29px;
+  }
+  .account-switch {
+    margin: 5px 0 13px;
+  }
+  .account-fields {
+    gap: 12px;
+  }
+  .account-field {
+    gap: 5px;
+  }
+  .account-input input,
+  .dark .account-input input {
+    height: 44px;
+  }
+  .account-submit {
+    min-height: 47px;
+  }
+  .demo-options {
+    margin-top: 16px;
+  }
+  .demo-options p {
+    margin: 2px 0 8px;
+    font-size: 13px;
+  }
+  .account-or {
+    margin: 12px 0 9px;
+  }
+  .provider,
+  .demo-choices button {
+    min-height: 45px;
+  }
+}
+@media (min-width: 861px) and (max-height: 500px) {
+  .account-art {
+    margin-top: 56px;
+  }
+  .account-art p {
+    font-size: 28px;
+  }
+}

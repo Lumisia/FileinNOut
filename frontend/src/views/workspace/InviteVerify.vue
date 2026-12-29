@@ -1,6 +1,6 @@
 <template>
-  <div class="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4 font-sans text-[#1e293b]">
-    <div class="max-w-md w-full bg-white rounded-[2rem] shadow-2xl shadow-blue-500/5 p-12 text-center border border-slate-100">
+  <AccountLayout>
+    <div class="account-success" role="status">
       
       <div v-if="status === 'loading'" class="space-y-6">
         <div class="relative w-20 h-20 mx-auto">
@@ -8,22 +8,20 @@
           <div class="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div>
         </div>
         <div>
-          <h2 class="text-2xl font-black tracking-tight mb-2">초대 확인 중</h2>
+          <h1 class="account-title">초대 확인 중</h1>
           <p class="text-slate-400 text-sm">워크스페이스 초대를 확인하고 있습니다...</p>
         </div>
       </div>
 
       <div v-else-if="status === 'success'" class="animate-in fade-in zoom-in duration-300">
-        <div :class="['w-20 h-20 rounded-3xl flex items-center justify-center mx-auto mb-8 rotate-3', isAccept ? 'bg-green-50 text-green-500' : 'bg-blue-50 text-blue-500']">
-          <i :class="['fa-solid text-3xl', isAccept ? 'fa-circle-check' : 'fa-circle-info']"></i>
-        </div>
-        <h2 class="text-2xl font-black mb-3">{{ isAccept ? '반가워요!' : '처리가 완료되었습니다' }}</h2>
+        <img src="@/assets/sky/done.png" alt="" width="76" />
+        <h1 class="account-title">{{ isAccept ? '반가워요!' : '처리가 완료되었습니다' }}</h1>
         <p class="text-slate-500 mb-10 leading-relaxed">{{ message }}</p>
         
-        <button v-if="isAccept" @click="goDashboard" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-blue-200 active:scale-95">
+        <button v-if="isAccept" @click="goDashboard" class="account-submit">
           워크스페이스 입장하기
         </button>
-        <button v-else @click="goHome" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-4 rounded-2xl transition-all active:scale-95">
+        <button v-else @click="goHome" class="account-submit">
           홈으로 돌아가기
         </button>
       </div>
@@ -32,18 +30,19 @@
         <div class="w-20 h-20 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mx-auto mb-8 -rotate-3">
           <i class="fa-solid fa-triangle-exclamation text-3xl"></i>
         </div>
-        <h2 class="text-2xl font-black mb-3">초대를 처리할 수 없어요</h2>
+        <h1 class="account-title">초대를 처리할 수 없어요</h1>
         <p class="text-slate-500 mb-10 leading-relaxed">{{ errorMessage }}</p>
-        <button @click="goHome" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-4 rounded-2xl transition-all active:scale-95">
+        <button @click="goHome" class="account-submit">
           홈으로 돌아가기
         </button>
       </div>
 
     </div>
-  </div>
+  </AccountLayout>
 </template>
 
 <script setup>
+import AccountLayout from '@/views/user/AccountLayout.vue'
 import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import postApi from '@/api/postApi';
