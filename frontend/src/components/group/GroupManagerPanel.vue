@@ -481,15 +481,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="group-settings space-y-5">
     <section class="rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-sm">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Group Center</p>
           <h3 class="mt-2 text-2xl font-bold text-slate-900">그룹과 연결 관리</h3>
           <p class="mt-2 text-sm text-slate-500">연결된 사람을 분류 없이 보관하고, 필요한 그룹에만 나눠서 관리할 수 있습니다.</p>
         </div>
-        <div class="grid min-w-[240px] flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="group-counts">
           <article class="rounded-2xl bg-slate-50 px-4 py-3">
             <p class="text-xs font-semibold text-slate-400">연결</p>
             <p class="mt-2 text-2xl font-bold text-slate-900">{{ relationshipCount }}</p>
@@ -741,3 +740,22 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+<style scoped>
+.group-settings {min-width:0;word-break:keep-all;overflow-wrap:anywhere;container:groups / inline-size}
+.group-settings section {min-width:0;border:0;box-shadow:none;border-radius:0;padding:0;background:transparent}
+.group-settings section + section {border-top:1px solid var(--border-color);padding-top:20px}
+.group-settings :is(.text-slate-900,.text-slate-800,.text-slate-700) {color:var(--text-main)}
+.group-settings :is(.text-slate-500,.text-slate-400) {color:var(--text-muted)}
+.group-settings h3 {font-weight:740;font-size:23px;margin:0}
+.group-settings h4 {font-size:18px}
+.group-settings article {min-width:0;border-color:var(--border-color)}
+.group-counts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:14px;border-radius:16px;padding:20px;background:var(--bg-sidebar)}
+.group-counts article {padding:0;background:transparent}
+.group-settings button {word-break:keep-all}
+.group-settings span.rounded-full {white-space:nowrap}
+@container groups (max-width:560px) {
+ .group-counts {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .group-settings article {max-width:100%}
+ .group-settings input {min-width:0;font-size:16px}
+}
+</style>

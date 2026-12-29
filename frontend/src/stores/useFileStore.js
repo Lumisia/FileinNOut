@@ -752,7 +752,14 @@ export const useFileStore = defineStore("file", () => {
       const outcome = classifyWriteError(error);
       if (outcome === "unknown" || outcome === "in-progress") {
         // 서버가 만들었을 수도 있다. 키를 남겨 두면 다시 눌러도 같은 요청으로 처리된다(중복 폴더 없음).
-        await refreshAll().catch(() => {});
+        try {
+          await refreshAll();
+        } catch (refreshError) {
+          throw new Error(
+            "폴더 생성 결과를 확인하지 못했고 목록도 불러오지 못했습니다. 새로고침한 뒤 폴더가 있는지 확인해 주세요.",
+            { cause: new AggregateError([error, refreshError]) },
+          );
+        }
         throw new Error(
           "폴더 생성 결과를 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요. 다시 시도해도 폴더가 두 개 생기지 않습니다.",
           { cause: error },

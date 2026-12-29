@@ -1,5 +1,6 @@
 package com.example.WaffleBear.user.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -28,6 +29,11 @@ public class User {
     @Setter
     @Column(unique = true)
     private String email;
+
+    // Only Google sign-ups have a subject. A matching email never creates a link.
+    @JsonIgnore
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
 
     @Setter
     private String name;

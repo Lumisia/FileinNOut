@@ -26,6 +26,7 @@ import { useToastStore } from "@/stores/useToastStore";
 import { useDialog } from "@/composables/useDialog";
 import { removeItemsByKeys, restoreRemovedItems } from "@/utils/optimisticList.js";
 
+defineProps({ chatOpen: Boolean });
 const emit = defineEmits(["toggle-chat", "toggle-theme", "switch-view"]);
 
 const router = useRouter();
@@ -93,8 +94,8 @@ const activeSearchFilterCount = computed(() => {
 
 const searchPlaceholder = computed(() => (
   canUseFileSearch.value
-    ? "파일명, 확장자, 공유자 이메일을 검색하세요"
-    : "파일 검색은 드라이브 화면에서 사용할 수 있습니다."
+    ? "파일명, 확장자, 공유자 검색"
+    : "홈에서 파일 검색 가능"
 ));
 
 const userName = computed(() => (
@@ -112,7 +113,7 @@ const userEmail = computed(() => (
 ));
 
 const userLocaleLabel = computed(() => settingsProfile.value?.localeCode || "KO");
-const membershipLabel = computed(() => settingsProfile.value?.membershipLabel || "FREE MEMBER");
+const membershipLabel = computed(() => settingsProfile.value?.membershipLabel || "기본 멤버십");
 const canUseGames = computed(() => {
   const capability = fileStore.planCapabilities || {};
   const planCode = String(capability.planCode || "").toUpperCase();
@@ -821,10 +822,13 @@ onBeforeUnmount(() => {
     />
 
     <header class="header-container">
+      <RouterLink class="compact-brand" to="/main/home" aria-label="FileInNOut 홈">
+        <img src="@/assets/sky/brand.png" alt="" width="53" />
+      </RouterLink>
       <div class="header-search-wrap" id="header-search-container">
         <span class="search-icon"><i class="fa-solid fa-search"></i></span>
-        <input v-model="searchState.searchQuery" type="search" :disabled="!canUseFileSearch" :placeholder="searchPlaceholder" class="search-input" />
-        <button type="button" class="search-filter-button" :class="{ 'is-active': showSearchDropdown, 'has-filters': activeSearchFilterCount > 0 }" :disabled="!canUseFileSearch" @click="toggleSearchMenu">
+        <input v-model="searchState.searchQuery" type="search" aria-label="파일 검색" :disabled="!canUseFileSearch" :placeholder="searchPlaceholder" class="search-input" />
+        <button type="button" class="search-filter-button" aria-label="파일 검색 속성" :aria-expanded="showSearchDropdown" :class="{ 'is-active': showSearchDropdown, 'has-filters': activeSearchFilterCount > 0 }" :disabled="!canUseFileSearch" @click="toggleSearchMenu">
           <i class="fa-solid fa-sliders"></i>
           <span>속성</span>
           <span v-if="activeSearchFilterCount > 0" class="search-filter-count">{{ activeSearchFilterCount }}</span>
@@ -941,10 +945,10 @@ onBeforeUnmount(() => {
         </div>
 
         <button @click="handleToggleTheme" class="icon-button theme-button" type="button" :title="isDarkMode ? '라이트 모드로 변경' : '다크 모드로 변경'" :aria-label="isDarkMode ? '라이트 모드로 변경' : '다크 모드로 변경'"><i :class="themeIcon" class="theme-icon" aria-hidden="true"></i></button>
-        <button @click="handleToggleChat" class="icon-button chat-button" type="button" title="작업 채팅" aria-label="작업 채팅"><i class="fa-solid fa-comments" aria-hidden="true"></i></button>
+        <button @click="handleToggleChat" class="icon-button chat-button" type="button" title="작업 채팅" aria-label="작업 채팅" aria-controls="team-chat" :aria-expanded="chatOpen"><i class="fa-solid fa-comments" aria-hidden="true"></i></button>
 
         <div class="relative" id="profile-container">
-          <button @click="toggleProfileMenu" class="profile-trigger">
+          <button @click="toggleProfileMenu" class="profile-trigger" aria-label="프로필 메뉴">
             <div class="profile-trigger__copy">
               <p class="profile-trigger__name">{{ userName }}</p>
               <p class="profile-trigger__plan">{{ membershipLabel }}</p>
@@ -1141,14 +1145,14 @@ onBeforeUnmount(() => {
   font-weight: 600;
   margin-top: 2px;
 }
-.header-container { position: relative; min-height: 4rem; background: color-mix(in srgb, var(--bg-main) 92%, var(--bg-secondary) 8%); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 clamp(1rem, 2vw, 2rem); transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; box-shadow: 0 1px 0 color-mix(in srgb, var(--border-color) 72%, transparent); }
-.header-search-wrap { position: relative; flex: 1 1 22rem; max-width: min(44rem, 58vw); min-width: 0; }
-.search-input { width: 100%; background: color-mix(in srgb, var(--bg-elevated) 88%, var(--bg-input) 12%); border: 1px solid var(--border-color); border-radius: 1rem; padding: 0.82rem 8rem 0.82rem 3rem; outline: none; font-size: 0.92rem; color: var(--text-main); box-shadow: var(--shadow-sm); transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease; }
+.header-container { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; transition: padding-left var(--panel-duration) var(--panel-ease), background-color .2s; min-height:72px; border-bottom:none; background:var(--bg-main); box-shadow:none; padding:10px clamp(24px,2.6vw,44px); }
+.header-search-wrap { position: relative; flex: 1 1 22rem; min-width: 0;max-width:42rem; }
+.search-input { width: 100%; padding: 0.82rem 8rem 0.82rem 3rem; outline: none; color: var(--text-main); transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;background:var(--bg-secondary); border:1px solid var(--border-color); box-shadow:none; padding-block:12px; border-radius:100px; font-size:15px; }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-sm); background-color: var(--bg-main); }
 .search-input:disabled { cursor: not-allowed; opacity: 0.68; }
 .search-input::placeholder { color: var(--text-muted); }
 .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); opacity: 0.78; }
-.search-filter-button { position: absolute; top: 50%; right: 0.6rem; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--bg-main) 68%, var(--bg-input) 32%); color: var(--text-secondary); padding: 0.48rem 0.82rem; font-size: 0.78rem; font-weight: 700; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-inverse) 8%, transparent); transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease; }
+.search-filter-button { position: absolute; top: 50%; right: 0.6rem; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent); border-radius: 999px; color: var(--text-secondary); font-size: 0.78rem; font-weight: 700; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-inverse) 8%, transparent); transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;background:transparent; border-color:transparent; padding:.4rem .75rem; }
 .search-filter-button:hover:not(:disabled), .search-filter-button.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
 .search-filter-button.has-filters { background: color-mix(in srgb, var(--accent) 18%, var(--bg-elevated) 82%); border-color: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--accent); }
 .search-filter-button:disabled { cursor: not-allowed; opacity: 0.5; }
@@ -1166,7 +1170,7 @@ onBeforeUnmount(() => {
 .search-field__control:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
 .search-field--hint { justify-content: center; border-radius: 1rem; background: color-mix(in srgb, var(--bg-input) 84%, var(--bg-elevated) 16%); border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent); padding: 0.85rem 0.95rem; }
 .search-field__hint { font-size: 0.88rem; font-weight: 700; color: var(--text-main); }
-.header-actions { display: flex; align-items: center; gap: clamp(0.65rem, 1vw, 1.1rem); margin-left: auto; min-width: max-content; }
+.header-actions { display: flex; align-items: center; margin-left: auto; min-width: max-content;gap:8px; }
 .icon-button { color: var(--text-secondary); transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease; background: transparent; border: 1px solid transparent; cursor: pointer; padding: 0.5rem; border-radius: 0.8rem; position: relative; }
 @keyframes bell-swing { 0%, 100% { transform: rotate(0deg); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-10deg); } 45% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
 .bell-button:hover, .theme-button:hover, .chat-button:hover { background-color: var(--bg-input); border-color: color-mix(in srgb, var(--border-color) 84%, transparent); color: var(--text-main); transform: translateY(-1px); }
@@ -1177,8 +1181,8 @@ onBeforeUnmount(() => {
 .profile-trigger:hover { background: var(--bg-input); border-color: color-mix(in srgb, var(--border-color) 84%, transparent); }
 .profile-trigger__copy { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
 .profile-trigger__name { font-size: 0.95rem; font-weight: 800; color: var(--text-main); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-trigger__plan { margin-top: 0.1rem; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
-.profile-trigger__avatar { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; width: 2.55rem; height: 2.55rem; border-radius: 0.9rem; background: linear-gradient(135deg, #123d88 0%, #2563eb 100%); color: #fff; font-size: 0.95rem; font-weight: 900; border: 2px solid color-mix(in srgb, var(--accent) 54%, transparent); box-shadow: 0 14px 28px rgba(37, 99, 235, 0.18); }
+.profile-trigger__plan { margin-top: 0.1rem; color: var(--accent); text-transform: uppercase;letter-spacing:0;font-weight:550;font-size:12px; }
+.profile-trigger__avatar { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; width: 2.55rem; height: 2.55rem; font-size: 0.95rem; font-weight: 900;border-radius:50%;border:none;box-shadow:none;background:var(--accent);color:var(--text-inverse); }
 .profile-trigger__avatar-image { width: 100%; height: 100%; object-fit: cover; }
 .dropdown-container { position: absolute; top: calc(100% + 10px); right: 0; min-width: 248px; background: color-mix(in srgb, var(--bg-elevated) 95%, var(--bg-main) 5%); border: 1px solid var(--border-color); border-radius: 18px; box-shadow: var(--shadow-lg); z-index: 12000; opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; backdrop-filter: blur(18px); }
 .dropdown-container.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
@@ -1195,4 +1199,31 @@ onBeforeUnmount(() => {
 @media (max-width: 1120px) { .header-search-wrap { max-width: min(34rem, 50vw); } .search-dropdown, .search-dropdown__grid { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .header-container { padding: 0 1rem; } .profile-trigger__copy { display: none; } .profile-trigger { max-width: none; } }
 @media (max-width: 720px) { .header-container { flex-wrap: wrap; align-items: center; padding-top: 0.75rem; padding-bottom: 0.75rem; } .header-search-wrap { order: 2; flex-basis: 100%; max-width: 100%; } .search-input { padding-right: 7.5rem; } .search-dropdown, .search-dropdown__grid { grid-template-columns: 1fr; } .header-actions { width: 100%; justify-content: flex-end; } }
+.header-actions .icon-button {border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
+.search-dropdown,.dropdown-container {max-height:calc(100dvh - 150px);overflow-y:auto}
+:global(.work-nav:not(.expanded) + .content-wrapper .header-container) {padding-left:60px}
+@media(max-width:940px) {
+  .header-container {padding-left:60px}
+}
+@media(max-width:720px) {
+  .header-container {padding:8px 14px 12px;gap:6px}
+  :global(.work-nav:not(.expanded) + .content-wrapper .header-container) {padding-left:14px}
+  .header-actions {gap:4px}
+  .header-search-wrap {max-width:none}
+  .search-input {font-size:16px;padding:10px 80px 10px 42px;text-overflow:ellipsis}
+  .search-filter-button span:first-of-type {display:none}
+  .search-dropdown {width:100%}
+  .dropdown-container {position:fixed;inset:64px 12px auto;width:auto;max-width:none}
+}
+.header-actions .chat-button[aria-expanded="true"] {background:var(--accent-soft);color:var(--accent)}
+.compact-brand {display:none}
+@media(max-width:720px) {
+ .compact-brand {display:block;position:absolute;top:18px;left:58px;z-index:1}
+ .compact-brand img {filter:drop-shadow(0 2px 3px #123d883d)}
+}
+@media(max-width:360px) {
+ .compact-brand img {width:40px}
+ .header-actions .icon-button {width:36px}
+ .search-input {padding-right:58px;font-size:15px}
+}
 </style>

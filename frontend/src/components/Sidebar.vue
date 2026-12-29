@@ -1,5 +1,7 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { useMediaQuery, useEventListener } from '@vueuse/core'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import { watch, computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router';
 import FileUpload from '@/components/function/FilesUploadWidget.vue';
 import loadpost from '@/components/workspace/loadpost';
@@ -10,12 +12,16 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useDialog } from '@/composables/useDialog';
 import ShareModal from '@/views/workspace/ShareModal.vue';
 import RoleModal from '@/views/workspace/RoleModal.vue';
+import SidebarMascot from '@/components/mascot/SidebarMascot.vue';
 
 const authStore = useAuthStore()
 const fileStore = useFileStore()
 const toast = useToastStore()
 const { confirm } = useDialog()
-const isSidebarOpen = ref(true) // 사이드바 토글 상태
+const compact = useMediaQuery('(max-width: 940px)')
+const isSidebarOpen = ref(!compact.value)
+watch(compact, small => { isSidebarOpen.value = !small })
+useEventListener(window, 'open-file-upload', () => { isSidebarOpen.value = true })
 const openMenuId = ref(null) // 현재 열려있는 메뉴의 ID 관리
 
 // 공유 모달 관련 상태
@@ -25,6 +31,10 @@ const targetPostUuid = ref('');
 
 // 권한 설정 모달 관련 상태
 const isRoleModalOpen = ref(false);
+const navigation = ref(null)
+useFocusTrap(() => compact.value && isSidebarOpen.value && !isShareModalOpen.value && !isRoleModalOpen.value, navigation, {
+  onEsc: () => { isSidebarOpen.value = false },
+})
 const roleDataList = ref([]);
 
 // 1. loadpost에서 정의된 상태와 함수를 가져옵니다.
@@ -112,12 +122,11 @@ const isAdministrator = computed(() => {
   )
 })
 
-const sidebarToggleStyle = computed(() => ({
-  left: isSidebarOpen.value ? 'calc(16rem - 0.75rem)' : '0.75rem',
-}))
-
 const router = useRouter();
 const route = useRoute();
+watch(() => route.fullPath, () => {
+  if (compact.value) isSidebarOpen.value = false
+})
 
 const goToPost = async (idx) => {
   if (!idx) return;
@@ -183,7 +192,8 @@ const handleAction = async (action, idx) => {
 </script>
 
 <template>
-  <div class="relative">
+  <div ref="navigation" class="relative work-nav" :class="{ expanded:isSidebarOpen }">
+    <button v-if="compact" :inert="!isSidebarOpen" type="button" tabindex="-1" class="nav-curtain" aria-label="메뉴 닫기" @click="toggleSidebar"></button>
     <ShareModal 
       :is-open="isShareModalOpen" 
       :post-idx="targetPostIdx"
@@ -198,21 +208,14 @@ const handleAction = async (action, idx) => {
       @close="isRoleModalOpen = false"
     />
 
-    <aside 
-      class="bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] flex flex-col transition-all duration-300 h-full sticky top-0"
-      :class="[isSidebarOpen ? 'w-64 overflow-visible' : 'w-0 border-r-0 overflow-hidden']"
-    >
-      <div :class="isSidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'" class="transition-opacity duration-300 h-full flex flex-col">
+    <aside id="workspace-navigation" :inert="!isSidebarOpen">
+      <div class="h-full flex flex-col">
         <RouterLink 
           :to="{ name: 'home' }" 
-          class="py-6 px-6 pb-4 flex items-center gap-3 no-underline cursor-pointer transition-opacity duration-200 hover:opacity-80 flex-shrink-0"
+          class="workspace-brand py-6 px-6 pb-4 flex items-center gap-2 no-underline cursor-pointer transition-opacity duration-200 hover:opacity-80 flex-shrink-0"
           @click="scrollToTop"
         >
-          <div class="w-9 h-9 bg-blue-600 rounded-lg shadow-lg shadow-blue-200 flex items-center justify-center flex-shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-            </svg>
-          </div>
+          <SidebarMascot :active="isSidebarOpen" />
           <span class="font-bold text-lg text-[var(--text-main)] tracking-tight no-underline">FileInNOut</span>
         </RouterLink>
 
@@ -220,12 +223,12 @@ const handleAction = async (action, idx) => {
           <FileUpload />
         </div>
 
-        <nav class="flex-1 px-3 overflow-y-auto custom-scrollbar">
+        <nav aria-label="파일과 문서" class="flex-1 px-3 overflow-y-auto custom-scrollbar">
           <div class="mb-6">
             <RouterLink
               :to="{ name: 'home' }"
               class="w-full flex items-center gap-3.5 px-3 py-2.5 text-sm text-[var(--text-secondary)] rounded-xl transition-all duration-200 hover:bg-[var(--bg-input)] hover:text-[var(--text-main)] no-underline"
-              active-class="!bg-blue-500/10 !text-blue-600 !font-bold dark:!bg-blue-400/20 dark:!text-blue-400"
+              active-class="current-location"
             >
               <i class="fa-solid fa-house w-5 text-center flex-shrink-0 text-lg"></i>
               <span>홈</span>
@@ -234,7 +237,7 @@ const handleAction = async (action, idx) => {
             <RouterLink
               :to="{ name: 'shareFile' }"
               class="w-full flex items-center gap-3.5 px-3 py-2.5 text-sm text-[var(--text-secondary)] rounded-xl transition-all duration-200 hover:bg-[var(--bg-input)] hover:text-[var(--text-main)] no-underline"
-              active-class="!bg-blue-500/10 !text-blue-600 !font-bold dark:!bg-blue-400/20 dark:!text-blue-400"
+              active-class="current-location"
             >
               <i class="fa-solid fa-people-group w-5 text-center flex-shrink-0 text-lg"></i>
               <span>공유 파일</span>
@@ -243,7 +246,7 @@ const handleAction = async (action, idx) => {
             <RouterLink
               :to="{ name: 'recentFile' }"
               class="w-full flex items-center gap-3.5 px-3 py-2.5 text-sm text-[var(--text-secondary)] rounded-xl transition-all duration-200 hover:bg-[var(--bg-input)] hover:text-[var(--text-main)] no-underline"
-              active-class="!bg-blue-500/10 !text-blue-600 !font-bold dark:!bg-blue-400/20 dark:!text-blue-400"
+              active-class="current-location"
             >
               <i class="fa-solid fa-clock w-5 text-center flex-shrink-0 text-lg"></i>
               <span>최근 파일</span>
@@ -261,7 +264,7 @@ const handleAction = async (action, idx) => {
                 class="flex flex-1 min-w-0 items-center justify-between gap-2 text-left cursor-pointer"
               >
                 <h3 class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">개인 페이지</h3>
-                <span class="text-xs text-[var(--text-muted)] transition-transform duration-200" aria-hidden="true" :class="{ 'rotate-180': !isPersonalOpen }">▼</span>
+                <i class="fa-solid fa-chevron-down section-chevron transition-transform duration-200" aria-hidden="true" :class="{ 'rotate-180': !isPersonalOpen }"></i>
               </button>
               <RouterLink :to="{ name: 'workspace' }" @click.stop class="ml-2 shrink-0">
                 <button type="button" aria-label="새 워크스페이스 만들기" class="p-1 rounded hover:bg-gray-200 text-[var(--text-muted)] hover:text-blue-500 transition-colors">
@@ -299,7 +302,7 @@ const handleAction = async (action, idx) => {
                   </div>
                 </div>
               </template>
-              <div v-else class="px-3 py-4 text-xs text-[var(--text-muted)] italic text-center border border-dashed border-gray-200 rounded-lg mx-2">아직 페이지가 없어요. 위 + 버튼으로 새 워크스페이스를 만들어 보세요.</div>
+              <div v-else class="nav-note">추가 버튼으로 첫 문서를 만들어 보세요.</div>
             </div>
           </div>
 
@@ -311,7 +314,7 @@ const handleAction = async (action, idx) => {
               class="w-full flex items-center justify-between px-4 py-2 cursor-pointer rounded-lg transition-colors duration-200 hover:bg-[var(--bg-input)] text-left"
             >
               <h3 class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">협업 페이지</h3>
-              <span class="text-xs text-[var(--text-muted)] transition-transform duration-200" aria-hidden="true" :class="{ 'rotate-180': !isSharedOpen }">▼</span>
+              <i class="fa-solid fa-chevron-down section-chevron transition-transform duration-200" aria-hidden="true" :class="{ 'rotate-180': !isSharedOpen }"></i>
             </button>
             <div v-show="isSharedOpen" class="mt-1 space-y-1 px-2">
               <template v-if="sharedItems.length > 0">
@@ -342,7 +345,7 @@ const handleAction = async (action, idx) => {
                   </div>
                 </div>
               </template>
-              <div v-else class="px-3 py-4 text-xs text-[var(--text-muted)] italic text-center border border-dashed border-gray-200 rounded-lg mx-2">초대받은 협업 문서가 여기에 표시됩니다.</div>
+              <div v-else class="nav-note">초대받은 협업 문서가 여기에 표시됩니다.</div>
             </div>
           </div>
 
@@ -356,7 +359,7 @@ const handleAction = async (action, idx) => {
             <RouterLink
               :to="{ name: 'storage' }"
               class="w-full flex items-center gap-3.5 px-3 py-2.5 text-sm text-[var(--text-secondary)] rounded-xl transition-all duration-200 hover:bg-[var(--bg-input)] hover:text-[var(--text-main)] no-underline"
-              active-class="!bg-blue-500/10 !text-blue-600 !font-bold dark:!bg-blue-400/20 dark:!text-blue-400"
+              active-class="current-location"
             >
               <i class="fa-solid fa-cloud w-5 text-center flex-shrink-0 text-lg"></i>
               <span>저장용량</span>
@@ -365,7 +368,7 @@ const handleAction = async (action, idx) => {
               v-if="isAdministrator"
               :to="{ name: 'administrator' }"
               class="w-full flex items-center gap-3.5 px-3 py-2.5 text-sm text-[var(--text-secondary)] rounded-xl transition-all duration-200 hover:bg-[var(--bg-input)] hover:text-[var(--text-main)] no-underline"
-              active-class="!bg-blue-500/10 !text-blue-600 !font-bold dark:!bg-blue-400/20 dark:!text-blue-400"
+              active-class="current-location"
             >
               <i class="fa-solid fa-user-shield w-5 text-center flex-shrink-0 text-lg"></i>
               <span>관리자 페이지</span>
@@ -376,15 +379,14 @@ const handleAction = async (action, idx) => {
     </aside>
 
     <button
-      @click="toggleSidebar"
+      aria-controls="workspace-navigation" @click="toggleSidebar"
       type="button"
-      class="sidebar-toggle absolute top-4 z-50 flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] text-[var(--text-main)] shadow-lg transition-all duration-300 hover:bg-[var(--bg-input)]"
-      :style="sidebarToggleStyle"
+      class="sidebar-toggle absolute top-4 z-50 flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] text-[var(--text-main)] hover:bg-[var(--bg-input)]"
       :title="isSidebarOpen ? '사이드바 숨기기' : '사이드바 보이기'"
       :aria-label="isSidebarOpen ? '사이드바 숨기기' : '사이드바 보이기'"
       :aria-expanded="isSidebarOpen"
     >
-      <i class="fas transition-transform duration-300" :class="isSidebarOpen ? 'fa-chevron-left' : 'fa-chevron-right'" aria-hidden="true"></i>
+      <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="isSidebarOpen ? 'm12 5-5 5 5 5' : 'M3 5h14M3 10h14M3 15h14'"/></svg>
     </button>
   </div>
 </template>
@@ -407,17 +409,52 @@ nav::-webkit-scrollbar-thumb {
 nav::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
-.overflow-visible {
-  overflow: visible !important; 
+/* The wrapper reserves space. The menu keeps its width while sliding out. */
+.work-nav {
+  --menu-width: 16rem;
+  flex: none;
+  width: 0;
+  transition: width var(--panel-duration) var(--panel-ease);
 }
-
+.work-nav.expanded { width: var(--menu-width) }
+#workspace-navigation {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--menu-width);
+  background: linear-gradient(175deg, var(--sky), var(--bg-sidebar) 280px);
+  transition: visibility var(--panel-duration);
+}
+.work-nav:not(.expanded) #workspace-navigation { visibility: hidden }
+.workspace-brand { padding:23px 20px; gap:8px }
+.workspace-brand>span:last-child { font-size:21px; font-weight:820; letter-spacing:-.037em }
+.work-nav nav a { min-height:44px; font-size:15px; font-weight:550; padding:10px 15px; margin:3px 0; border-radius:13px }
+.work-nav nav a:hover {background:var(--bg-main)}
+.work-nav nav .current-location { background:var(--bg-main); color:var(--accent); font-weight:720; box-shadow:var(--shadow-sm) }
+.work-nav nav i {font-size:16px}
+.work-nav nav .section-chevron {font-size:12px;color:var(--text-muted)}
+.nav-note {font-size:13px; word-break:keep-all; line-height:1.6; color:var(--text-muted); padding:8px 12px}
 .sidebar-toggle {
-  transform: translateX(-50%);
+  left: 12px;
+  top: 18px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  transition: left var(--panel-duration) var(--panel-ease), background-color .18s;
 }
-
-@media (max-width: 1024px) {
-  .sidebar-toggle {
-    top: 0.75rem;
+.expanded .sidebar-toggle { left: calc(var(--menu-width) - 21px) }
+.sidebar-toggle:hover { color: var(--accent) }
+@media (max-width:940px) {
+  .work-nav {position:fixed;left:0;top:0;height:100dvh;z-index:310;pointer-events:none}
+  .work-nav :is(aside,.sidebar-toggle) {pointer-events:auto}
+  .nav-curtain {
+    position:fixed;
+    inset:0;
+    background:var(--bg-overlay);
+    pointer-events:none;
+    opacity:0;
+    visibility:hidden;
+    transition:opacity var(--panel-duration) var(--panel-ease), visibility var(--panel-duration);
   }
+  .expanded .nav-curtain {pointer-events:auto;opacity:1;visibility:visible}
 }
+@media(max-width:720px) { .sidebar-toggle { top:12px } }
 </style>

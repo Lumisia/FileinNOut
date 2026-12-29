@@ -243,6 +243,7 @@ onMounted(async () => {
 
         <!-- 읽기 전용 배지 -->
         <div class="ro-badge-bar">
+          <RouterLink class="ro-brand" to="/main/home"><img width="50" src="@/assets/sky/brand.png" alt="">FileInNOut</RouterLink>
           <span class="ro-readonly-badge">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -369,21 +370,11 @@ onMounted(async () => {
 
 <style scoped>
 /* ── CSS 변수 (기존 워크스페이스와 동일) ─────────────────────────────────────── */
-:root {
-  --editor-bg: #ffffff;
-  --editor-text: #1f2937;
-  --editor-border: #e5e7eb;
-  --editor-input-bg: #ffffff;
-}
-:global(html.dark) {
-  --editor-bg: #1e1e1e;
-  --editor-text: #e5e7eb;
-  --editor-border: #333333;
-  --editor-input-bg: #2d2d2d;
-}
-
-/* ── 레이아웃 ──────────────────────────────────────────────────────────────── */
 .ro-layout {
+  --editor-bg:var(--bg-main);
+  --editor-text:var(--text-main);
+  --editor-border:var(--border-color);
+  --editor-input-bg:var(--bg-input);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 24px;
@@ -422,7 +413,7 @@ onMounted(async () => {
   background: var(--editor-bg);
   color: var(--editor-text);
   border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  box-shadow:var(--shadow-sm);
   padding: 32px 36px 48px;
   transition: background 0.3s, color 0.3s;
 }
@@ -651,11 +642,11 @@ onMounted(async () => {
 }
 
 .ro-content :deep(.ro-quote) {
-  border-left: 4px solid #2563eb;
+  border:1px solid var(--border-color);
   padding: 12px 18px;
   margin: 1.5em 0;
   background: rgba(37, 99, 235, 0.04);
-  border-radius: 0 8px 8px 0;
+  border-radius:12px;
 }
 .ro-content :deep(.ro-quote p) { margin: 0 0 6px; }
 .ro-content :deep(.ro-quote cite) { font-size: 13px; color: #64748b; font-style: normal; }
@@ -830,5 +821,17 @@ onMounted(async () => {
 @media (max-width: 640px) {
   .ro-layout { padding: 0 12px 24px; }
   .ro-shell { padding: 20px 18px 36px; }
+}
+.ro-badge-bar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ro-brand {display:flex;gap:8px;align-items:center;font-size:20px;font-weight:810;letter-spacing:-.037em}
+.ro-readonly-badge {background:var(--accent-soft);color:var(--accent);font-size:14px;padding:8px 16px}
+.ro-title {font-weight:760;letter-spacing:-.035em;line-height:1.3;overflow-wrap:anywhere}
+.ro-content {line-height:1.85;font-size:17px}
+.ro-sidebar-panel {background:var(--bg-main);box-shadow:none;border:0;border-radius:16px}
+.ro-assets {background:var(--bg-sidebar);border:none}
+@media(max-width:640px) {
+ .ro-layout {margin:0 auto;padding:12px}
+ .ro-shell {padding:22px 16px 32px}
+ .ro-title {font-size:26px}
 }
 </style>
