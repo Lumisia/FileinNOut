@@ -1097,6 +1097,7 @@ onMounted(() => {
       <div v-else-if="!fileStore.loadError && showEmpty" class="py-2">
       <EmptyState
         v-if="hasActiveFilters"
+        flat
         icon="fa-solid fa-filter-circle-xmark"
         title="검색 결과가 없습니다"
         description="현재 검색어나 필터에 맞는 파일이 없어요. 조건을 바꾸거나 초기화해 보세요."
