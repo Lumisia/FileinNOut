@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useElementVisibility } from "@vueuse/core";
 import SidebarMascot from "./mascot/SidebarMascot.vue";
+import { applyWorkspaceTheme } from "@/utils/workspaceTheme";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { fetchSettingsProfile } from "@/api/featerApi";
 import loadpost from "./workspace/loadpost";
@@ -62,7 +63,7 @@ const pendingNotificationDeletes = new Map();
 const compactLogo = ref(null);
 const showCompactMascot = useElementVisibility(compactLogo);
 const isDarkMode = ref(false);
-const themeIcon = ref("fa-solid fa-moon");
+const themeIcon = computed(() => isDarkMode.value ? "fa-solid fa-sun" : "fa-solid fa-moon");
 const settingsTab = ref("profile");
 const settingsProfile = ref(null);
 const isSettingsLoading = ref(false);
@@ -610,16 +611,8 @@ const setupNotificationChannel = () => {
 };
 
 const initTheme = () => {
-  const savedTheme = localStorage.getItem("theme");
-  if (savedTheme === "dark") {
-    isDarkMode.value = true;
-    themeIcon.value = "fa-solid fa-sun";
-    document.documentElement.classList.add("dark");
-  } else {
-    isDarkMode.value = false;
-    themeIcon.value = "fa-solid fa-moon";
-    document.documentElement.classList.remove("dark");
-  }
+  isDarkMode.value = localStorage.getItem("theme") === "dark";
+  applyWorkspaceTheme(isDarkMode.value);
 };
 
 const loadSettingsProfile = async () => {
@@ -664,15 +657,8 @@ const resetSearchFilters = () => {
 
 const handleToggleTheme = () => {
   isDarkMode.value = !isDarkMode.value;
-  if (isDarkMode.value) {
-    themeIcon.value = "fa-solid fa-sun";
-    document.documentElement.classList.add("dark");
-    localStorage.setItem("theme", "dark");
-  } else {
-    themeIcon.value = "fa-solid fa-moon";
-    document.documentElement.classList.remove("dark");
-    localStorage.setItem("theme", "light");
-  }
+  applyWorkspaceTheme(isDarkMode.value);
+  localStorage.setItem("theme", isDarkMode.value ? "dark" : "light");
   emit("toggle-theme", isDarkMode.value);
 };
 

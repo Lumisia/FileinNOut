@@ -59,6 +59,11 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* Avoid starting a second transition when child controls inherit the new text colour. */
+body:has(.main-layout) {
+  transition: none;
+}
+
 .dark body {
   background-image:
     radial-gradient(circle at top left, rgba(102, 200, 255, 0.07), transparent 28%),
