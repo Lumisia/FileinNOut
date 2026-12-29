@@ -1,5 +1,5 @@
 <div align="center">
-<img src="./images/mainimage.png" alt="FileInNOut Main" />
+<img src="./images/mainimage.png" width="480" alt="파란 노트를 든 구름 마스코트와 File in & Out" />
 </div>
 
 <div align="center">
