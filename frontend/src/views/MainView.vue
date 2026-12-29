@@ -72,7 +72,6 @@ const loadContent = async () => {
   height: 100vh;
   height: 100dvh;
   background-color: var(--bg-secondary);
-  transition: background-color 0.3s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -98,7 +97,6 @@ const loadContent = async () => {
   overflow-y: auto;
   padding: clamp(1rem, 2.6vw, 2.75rem);
   background-color: var(--bg-secondary);
-  transition: background-color .2s;
 }
 
 /* 스크롤바 스타일 */

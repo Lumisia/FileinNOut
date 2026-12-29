@@ -1,6 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useElementVisibility } from "@vueuse/core";
+import SidebarMascot from "./mascot/SidebarMascot.vue";
+import { applyWorkspaceTheme } from "@/utils/workspaceTheme";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { fetchSettingsProfile } from "@/api/featerApi";
 import loadpost from "./workspace/loadpost";
@@ -57,8 +60,10 @@ const CACHE_TTL_MS = 2 * 60 * 1000; // 2분
 let broadcastChannel = null;
 const pendingNotificationDeletes = new Map();
 
+const compactLogo = ref(null);
+const showCompactMascot = useElementVisibility(compactLogo);
 const isDarkMode = ref(false);
-const themeIcon = ref("fa-solid fa-moon");
+const themeIcon = computed(() => isDarkMode.value ? "fa-solid fa-sun" : "fa-solid fa-moon");
 const settingsTab = ref("profile");
 const settingsProfile = ref(null);
 const isSettingsLoading = ref(false);
@@ -606,16 +611,8 @@ const setupNotificationChannel = () => {
 };
 
 const initTheme = () => {
-  const savedTheme = localStorage.getItem("theme");
-  if (savedTheme === "dark") {
-    isDarkMode.value = true;
-    themeIcon.value = "fa-solid fa-sun";
-    document.documentElement.classList.add("dark");
-  } else {
-    isDarkMode.value = false;
-    themeIcon.value = "fa-solid fa-moon";
-    document.documentElement.classList.remove("dark");
-  }
+  isDarkMode.value = localStorage.getItem("theme") === "dark";
+  applyWorkspaceTheme(isDarkMode.value);
 };
 
 const loadSettingsProfile = async () => {
@@ -660,15 +657,8 @@ const resetSearchFilters = () => {
 
 const handleToggleTheme = () => {
   isDarkMode.value = !isDarkMode.value;
-  if (isDarkMode.value) {
-    themeIcon.value = "fa-solid fa-sun";
-    document.documentElement.classList.add("dark");
-    localStorage.setItem("theme", "dark");
-  } else {
-    themeIcon.value = "fa-solid fa-moon";
-    document.documentElement.classList.remove("dark");
-    localStorage.setItem("theme", "light");
-  }
+  applyWorkspaceTheme(isDarkMode.value);
+  localStorage.setItem("theme", isDarkMode.value ? "dark" : "light");
   emit("toggle-theme", isDarkMode.value);
 };
 
@@ -822,8 +812,8 @@ onBeforeUnmount(() => {
     />
 
     <header class="header-container">
-      <RouterLink class="compact-brand" to="/main/home" aria-label="FileInNOut 홈">
-        <img src="@/assets/sky/brand.png" alt="" width="53" />
+      <RouterLink ref="compactLogo" class="compact-brand" to="/main/home" aria-label="FileInNOut 홈">
+        <SidebarMascot :active="showCompactMascot" />
       </RouterLink>
       <div class="header-search-wrap" id="header-search-container">
         <span class="search-icon"><i class="fa-solid fa-search"></i></span>
@@ -1201,9 +1191,9 @@ onBeforeUnmount(() => {
 @media (max-width: 720px) { .header-container { flex-wrap: wrap; align-items: center; padding-top: 0.75rem; padding-bottom: 0.75rem; } .header-search-wrap { order: 2; flex-basis: 100%; max-width: 100%; } .search-input { padding-right: 7.5rem; } .search-dropdown, .search-dropdown__grid { grid-template-columns: 1fr; } .header-actions { width: 100%; justify-content: flex-end; } }
 .header-actions .icon-button {border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
 .search-dropdown,.dropdown-container {max-height:calc(100dvh - 150px);overflow-y:auto}
-:global(.work-nav:not(.expanded) + .content-wrapper .header-container) {padding-left:60px}
+:global(.work-nav:not(.expanded) + .content-wrapper .header-container) {padding-left:124px}
 @media(max-width:940px) {
-  .header-container {padding-left:60px}
+  .header-container {padding-left:124px}
 }
 @media(max-width:720px) {
   .header-container {padding:8px 14px 12px;gap:6px}
@@ -1216,13 +1206,14 @@ onBeforeUnmount(() => {
   .dropdown-container {position:fixed;inset:64px 12px auto;width:auto;max-width:none}
 }
 .header-actions .chat-button[aria-expanded="true"] {background:var(--accent-soft);color:var(--accent)}
-.compact-brand {display:none}
+.compact-brand { display:none; position:absolute; top:14px; left:54px; z-index:1; align-items:center; justify-content:center; height:44px; min-width:44px }
+:global(.work-nav:not(.expanded) + .content-wrapper .compact-brand) { display:flex }
+.compact-brand .sidebar-mascot { width:54px; height:auto; aspect-ratio:5/3 }
 @media(max-width:720px) {
- .compact-brand {display:block;position:absolute;top:18px;left:58px;z-index:1}
- .compact-brand img {filter:drop-shadow(0 2px 3px #123d883d)}
+ .compact-brand { top:8px }
 }
 @media(max-width:360px) {
- .compact-brand img {width:40px}
+ .compact-brand .sidebar-mascot { width:40px }
  .header-actions .icon-button {width:36px}
  .search-input {padding-right:58px;font-size:15px}
 }

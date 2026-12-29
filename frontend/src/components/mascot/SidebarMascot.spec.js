@@ -105,6 +105,26 @@ describe('SidebarMascot', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('lets the introduction blink and cancels its timer when paused', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const setEyeHeight = vi.fn()
+      createCloudRenderer.mockReturnValue({ draw, dispose, setEyeHeight })
+      wrapper = mount(SidebarMascot, { props: { active: true, hero: true, blink: true } })
+      await flushPromises()
+      time = performance.now()
+      vi.advanceTimersByTime(6500)
+      advance(18)
+      expect(setEyeHeight.mock.calls.some(([height]) => height < 0.2)).toBe(true)
+      await wrapper.setProps({ active: false })
+      expect(setEyeHeight).toHaveBeenLastCalledWith(1)
+      vi.advanceTimersByTime(7000)
+      expect(frames.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps eyes interactive without WebGL', async () => {
     context.mockReturnValue(null)
     await show()
