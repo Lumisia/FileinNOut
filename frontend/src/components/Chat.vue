@@ -1,5 +1,7 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useMediaQuery } from '@vueuse/core'
 import ChatRoom from './ChatRoom.vue'
 import ChatList from './Chatlist.vue'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -14,10 +16,10 @@ const toast = useToastStore()
 const { confirm, prompt } = useDialog()
 
 // 너비 조절 상태
-const DEFAULT_WIDTH = 320;
+const DEFAULT_WIDTH = 362;
 const MIN_THRESHOLD = 60;
 const MAX_WIDTH = 600
-const chatWidth = ref(320)
+const chatWidth = ref(DEFAULT_WIDTH)
 const lastWidth = ref(DEFAULT_WIDTH)
 const isForcedClosed = ref(false)
 const isResizing = ref(false)
@@ -365,27 +367,33 @@ const handleAppForegroundSync = async () => {
 }
 
 const handleBack = async () => {
-  if (selectedRoom.value) {
-    try {
-      await api.post(`/chat/${selectedRoom.value.id}/read`)
-      await api.post(`/chatRoom/${selectedRoom.value.id}/leave`)
-      const target = chatRooms.value.find(r => r.id === selectedRoom.value.id)
-      if (target) target.unreadCount = 0
-    } catch (e) {
-      console.error('읽음 처리 실패:', e)
-    }
-  }
-  isMenuOpen.value = false // 뒤로갈 때 메뉴 닫기
+  const room = selectedRoom.value
+  isMenuOpen.value = false
+  // ChatRoom이 해제될 때 접속 종료를 처리한다. 읽음 응답은 화면을 바꾸지 않는다.
   viewMode.value = 'list'
-}
-
-const handleClosePanel = async () => {
-  if (viewMode.value === 'room' && selectedRoom.value) {
-    await handleBack()
+  if (!room) return
+  try {
+    await api.post(`/chat/${room.id}/read`)
+    room.unreadCount = 0
+  } catch (e) {
+    console.error('읽음 처리 실패:', e)
   }
-
-  emit('close')
 }
+
+const chatPanel = ref(null)
+const compact = useMediaQuery('(max-width:1000px)')
+const handleClosePanel = async () => {
+  emit('close')
+  if (viewMode.value !== 'room') return
+
+  // 닫히는 동안 대화 내용을 유지하고, 전환을 되돌렸다면 그대로 이어 본다.
+  const room = selectedRoom.value
+  await nextTick()
+  const transitions = chatPanel.value?.getAnimations?.() ?? []
+  await Promise.allSettled(transitions.map(transition => transition.finished))
+  if (chatPanel.value && !props.isOpen && selectedRoom.value === room) handleBack()
+}
+useFocusTrap(() => compact.value && props.isOpen && !isChatInviteModalOpen.value, chatPanel, {onEsc:handleClosePanel})
 
 onMounted(() => {
   window.addEventListener('click', closeMenuOutside)
@@ -434,18 +442,19 @@ onUnmounted(() => {
   />
 
   <aside 
-    class="chat-panel" 
-    :class="isOpen ? 'chat-panel-open' : 'chat-panel-closed'"
-    :style="isOpen ? { width: chatWidth + 'px' } : {}"
+    ref="chatPanel" id="team-chat" class="chat-panel" :role="compact ? 'dialog' : 'complementary'" :aria-modal="compact && isOpen ? true : undefined" aria-label="팀 채팅" :inert="!isOpen"
+    :class="{ 'chat-panel-open': isOpen, 'chat-panel-closed': !isOpen, 'is-resizing': isResizing }"
+    :style="{ '--chat-width': chatWidth + 'px' }"
   >
     <div v-if="isOpen" class="resizer" @mousedown="startResizing" :class="{ 'is-resizing': isResizing }"></div>
     
     <div class="chat-header">
       <div class="flex items-center gap-2 overflow-hidden">
-        <button v-if="viewMode === 'room'" @click="handleBack" class="back-button">
+        <button v-if="viewMode === 'room'" aria-label="채팅 목록으로" @click="handleBack" class="back-button">
           <i class="fa-solid fa-chevron-left"></i>
         </button>
-        <span class="chat-title truncate">{{ viewMode === 'list' ? '채팅 목록' : selectedRoom.name }}</span>
+        <img v-if="viewMode === 'list'" src="@/assets/sky/chat.png" alt="" width="42"/>
+        <span class="chat-title truncate">{{ viewMode === 'list' ? '팀 채팅' : selectedRoom.name }}</span>
       </div>
       
       <div class="flex items-center gap-1">
@@ -454,7 +463,7 @@ onUnmounted(() => {
         </button>
 
         <div v-if="viewMode === 'room'" class="relative menu-container">
-          <button @click.stop="toggleMenu" class="p-2 hover:bg-gray-100 rounded-full transition-colors">
+          <button aria-label="채팅방 메뉴" @click.stop="toggleMenu" class="p-2 hover:bg-gray-100 rounded-full transition-colors">
             <i class="fa-solid fa-ellipsis-vertical text-gray-500 text-sm"></i>
           </button>
 
@@ -472,7 +481,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <button @click="handleClosePanel" class="close-button p-2 hover:bg-gray-100 rounded-full">
+        <button aria-label="채팅 닫기" @click="handleClosePanel" class="close-button p-2 hover:bg-gray-100 rounded-full">
           <i class="fa-solid fa-xmark text-gray-500"></i>
         </button>
       </div>
@@ -480,6 +489,15 @@ onUnmounted(() => {
 
     <div class="chat-main-container">
       <template v-if="viewMode === 'list'">
+        <div v-if="fetchError" role="alert" class="chat-notice">
+          채팅을 불러오지 못했어요.
+          <button type="button" @click="fetchRooms(true)">다시 시도</button>
+        </div>
+        <div v-else-if="!chatRooms.length && !isLoading" class="chat-notice">
+          <img src="@/assets/sky/chat.png" alt="" width="86"/>
+          <strong>첫 대화를 시작해 보세요</strong>
+          <p>채팅방을 만들고 팀원을 초대하세요.</p>
+        </div>
         <ChatList :rooms="chatRooms" @select-room="handleSelectRoom" @rename-room="onRenameRoom" @leave-room="onLeaveRoom" />
         <div id="bottom-sensor" class="h-4 flex justify-center items-center p-4">
           <div v-if="isLoading" class="text-xs text-gray-400">불러오는 중...</div>
@@ -507,8 +525,8 @@ onUnmounted(() => {
 }
 .create-room-btn {
   font-size: 0.75rem;
-  background-color: #1cacff;
-  color: white;
+  background-color: var(--accent);
+  color: var(--text-inverse);
   padding: 0.4rem 0.75rem;
   border-radius: 0.5rem;
   display: flex;
@@ -523,9 +541,21 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   z-index: 40;
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  /* A fixed panel width keeps names and messages from wrapping during the slide. */
+  --panel-size: min(var(--chat-width), 50%);
+  flex: none;
+  width: var(--panel-size);
+  min-width: 0;
+  margin-right: 0;
+  transition: margin-right var(--panel-duration) var(--panel-ease),
+              visibility var(--panel-duration);
 }
-.chat-panel-closed { width: 0 !important; opacity: 0; pointer-events: none; }
+.chat-panel-closed {
+  margin-right: calc(-1 * var(--panel-size));
+  pointer-events: none;
+  visibility: hidden;
+}
+.chat-panel.is-resizing { transition: none }
 .resizer {
   position: absolute;
   left: 0; top: 0; width: 6px; height: 100%;
@@ -541,8 +571,31 @@ onUnmounted(() => {
   padding: 0 1.25rem;
   flex-shrink: 0;
 }
-.chat-title { font-weight: 900; font-size: 0.875rem; color: var(--text-main); }
+.chat-title { font-weight: 740; font-size: 1.15rem; color: var(--text-main); }
 .fetch-error {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+}
+.chat-header {padding:0 16px; background:linear-gradient(140deg,var(--sky),var(--bg-main)); height:76px; gap:6px; border:0}
+.chat-header button {min-height:38px}
+.chat-header .create-room-btn {font-size:14px;padding:8px 15px;border-radius:100px}
+.chat-header .create-room-btn:hover {background:var(--accent-hover)}
+.chat-header .close-button {width:38px}
+.chat-notice {padding:40px 20px 20px;font-size:14px;color:var(--text-muted);text-align:center}
+.chat-notice img {margin:0 auto 12px}
+.chat-notice strong {display:block;margin-bottom:4px;font-size:17px;color:var(--text-main)}
+.chat-notice button {color:var(--accent);font-weight:650}
+@media(max-width:1000px) {
+ .chat-panel {
+   position:fixed;
+   inset:0 0 0 auto;
+   width:min(100%,420px);
+   z-index:350;
+   margin-right:0;
+   box-shadow:var(--shadow-lg);
+   transition:transform var(--panel-duration) var(--panel-ease),
+              visibility var(--panel-duration);
+ }
+ .chat-panel-closed {transform:translateX(100%)}
+ .resizer {display:none}
 }
 </style>

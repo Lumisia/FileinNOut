@@ -51,7 +51,7 @@ const loadContent = async () => {
     <Sidebar />
 
     <div class="content-wrapper">
-      <Header @toggle-chat="isChatOpen = !isChatOpen" />
+      <Header :chat-open="isChatOpen" @toggle-chat="isChatOpen = !isChatOpen" />
 
       <div class="main-container">
         <main class="main-content">
@@ -66,10 +66,17 @@ const loadContent = async () => {
 
 <style scoped>
 .main-layout {
+  --panel-duration: 260ms;
+  --panel-ease: cubic-bezier(.22, .72, .24, 1);
   display: flex;
   height: 100vh;
+  height: 100dvh;
   background-color: var(--bg-secondary);
   transition: background-color 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-layout { --panel-duration: 0s }
 }
 
 .content-wrapper {
@@ -87,10 +94,11 @@ const loadContent = async () => {
 
 .main-content {
   flex: 1;
+  min-width:0;
   overflow-y: auto;
-  padding: clamp(1rem, 2vw, 2rem);
+  padding: clamp(1rem, 2.6vw, 2.75rem);
   background-color: var(--bg-secondary);
-  transition: all 0.3s ease;
+  transition: background-color .2s;
 }
 
 /* 스크롤바 스타일 */
