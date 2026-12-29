@@ -47,10 +47,8 @@ const {
 } = loadpost;
 
 const scrollToTop = () => {
-  window.scrollTo({
-    top: 0,
-    behavior: 'smooth'
-  });
+  if (compact.value) isSidebarOpen.value = false
+  document.querySelector('.main-content')?.scrollTo({ top: 0 })
 }
 
 // ✅ SSE: 협업 페이지 타이틀 실시간 반영 핵심 로직
@@ -210,13 +208,13 @@ const handleAction = async (action, idx) => {
 
     <aside id="workspace-navigation" :inert="!isSidebarOpen">
       <div class="h-full flex flex-col">
-        <RouterLink 
-          :to="{ name: 'home' }" 
-          class="workspace-brand py-6 px-6 pb-4 flex items-center gap-2 no-underline cursor-pointer transition-opacity duration-200 hover:opacity-80 flex-shrink-0"
+        <RouterLink
+          :to="{ name: 'home' }"
+          class="workspace-brand flex items-center justify-center shrink-0 no-underline transition-opacity hover:opacity-80"
+          aria-label="FileInNOut 홈"
           @click="scrollToTop"
         >
           <SidebarMascot :active="isSidebarOpen" />
-          <span class="font-bold text-lg text-[var(--text-main)] tracking-tight no-underline">FileInNOut</span>
         </RouterLink>
 
         <div class="px-6 mb-4 overflow-visible relative z-[100]">
@@ -266,10 +264,13 @@ const handleAction = async (action, idx) => {
                 <h3 class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">개인 페이지</h3>
                 <i class="fa-solid fa-chevron-down section-chevron transition-transform duration-200" aria-hidden="true" :class="{ 'rotate-180': !isPersonalOpen }"></i>
               </button>
-              <RouterLink :to="{ name: 'workspace' }" @click.stop class="ml-2 shrink-0">
-                <button type="button" aria-label="새 워크스페이스 만들기" class="p-1 rounded hover:bg-gray-200 text-[var(--text-muted)] hover:text-blue-500 transition-colors">
-                  <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                </button>
+              <RouterLink
+                :to="{ name: 'workspace' }"
+                class="create-workspace ml-2 shrink-0 rounded hover:bg-[var(--bg-input)]"
+                aria-label="새 워크스페이스 만들기"
+                @click.stop
+              >
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
               </RouterLink>
             </div>
 
@@ -425,11 +426,22 @@ nav::-webkit-scrollbar-thumb:hover {
   transition: visibility var(--panel-duration);
 }
 .work-nav:not(.expanded) #workspace-navigation { visibility: hidden }
-.workspace-brand { padding:23px 20px; gap:8px }
-.workspace-brand>span:last-child { font-size:21px; font-weight:820; letter-spacing:-.037em }
+.workspace-brand { align-self:center; padding:17px 20px }
+.workspace-brand .sidebar-mascot { width:80px; height:48px }
 .work-nav nav a { min-height:44px; font-size:15px; font-weight:550; padding:10px 15px; margin:3px 0; border-radius:13px }
 .work-nav nav a:hover {background:var(--bg-main)}
 .work-nav nav .current-location { background:var(--bg-main); color:var(--accent); font-weight:720; box-shadow:var(--shadow-sm) }
+.work-nav nav .create-workspace {
+  display:grid;
+  place-items:center;
+  padding:4px;
+  min-width:32px;
+  min-height:32px;
+  margin-block:0;
+  color:var(--text-muted);
+  transition:background-color .15s ease;
+}
+.work-nav nav .create-workspace:hover {color:var(--accent)}
 .work-nav nav i {font-size:16px}
 .work-nav nav .section-chevron {font-size:12px;color:var(--text-muted)}
 .nav-note {font-size:13px; word-break:keep-all; line-height:1.6; color:var(--text-muted); padding:8px 12px}

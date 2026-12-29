@@ -123,7 +123,7 @@
 .account-page :is(button, a, summary):not(:disabled) {
   cursor: pointer;
 }
-.account-page a:not(.account-submit):hover {
+.account-page a:not(.account-submit, .sky-brand):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
