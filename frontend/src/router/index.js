@@ -6,6 +6,17 @@ import loadpost from '@/components/workspace/loadpost'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (to.name === 'intro') {
+      if (savedPosition) return savedPosition
+      if (['#files', '#docs', '#talk', '#top'].includes(to.hash)) {
+        const paused = document.querySelector('.intro-page.paused')
+        return { el: to.hash, behavior: paused ? 'instant' : 'smooth' }
+      }
+      return { top: 0 }
+    }
+    if (from.name === 'intro') return { top: 0 }
+  },
   routes: [
     {
       path: '/',
